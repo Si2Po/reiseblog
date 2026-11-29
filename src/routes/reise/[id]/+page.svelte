@@ -80,11 +80,17 @@
 	let offen = $state<string | null>(null);
 
 	// Karte auf diese Reise einstellen
+	// Nur beim Öffnen bzw. Wechsel der Reise – nicht bei jeder Änderung: sonst springt das Blatt wieder hoch,
+	// sobald man es klein zieht (oeffnen() liest die Blatthöhe).
+	const reiseId = $derived(r?.id);
 	$effect(() => {
-		if (!r || !daten.geladen) return;
-		ui.auswahl = r.id;
-		ui.oeffnen();
-		if (!ui.markiert) ui.zeigeReise(r.id);
+		const id = reiseId;
+		if (!id || !daten.geladen) return;
+		untrack(() => {
+			ui.auswahl = id;
+			ui.oeffnen();
+			if (!ui.markiert) ui.zeigeReise(id);
+		});
 	});
 	// Von außen markiert (Suche, Fotoalbum, Karte, neuer Eintrag): aufklappen, hinscrollen, auf der Karte zeigen.
 	// Beim eigenen Tippen nicht scrollen.

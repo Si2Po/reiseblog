@@ -1,5 +1,6 @@
 <!-- Ein Stellplatz: Bewertung, Ausstattung, Notiz, alle Besuche. -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { pfeile } from '#lib/ui/pfeile.ts';
 	import { page } from '$app/state';
 	import NavigationArrow from 'phosphor-svelte/lib/NavigationArrow';
@@ -45,11 +46,16 @@
 		};
 	}
 
+	// Nur beim Öffnen bzw. Wechsel des Platzes (sonst springt das Blatt wieder hoch, siehe Reise-Seite)
+	const platzId = $derived(p?.id);
 	$effect(() => {
-		if (!p) return;
-		ui.auswahl = bs[0]?.reise ?? null;
-		ui.oeffnen();
-		ui.zeigeOrt(p.ort, 13);
+		if (!platzId) return;
+		untrack(() => {
+			if (!p) return;
+			ui.auswahl = bs[0]?.reise ?? null;
+			ui.oeffnen();
+			ui.zeigeOrt(p.ort, 13);
+		});
 	});
 </script>
 
