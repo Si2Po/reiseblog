@@ -10,7 +10,7 @@
 */
 import type { jsPDF as JsPdf } from 'jspdf';
 import { daten } from '#lib/db/daten.svelte.ts';
-import { tage, naechte, km, plaetzeAnzahl, fotosVon, fotosVonEintrag, reiseEnde, nachtNotizen, weitereFotos, eintraegeVon } from '#lib/auswertung.ts';
+import { tage, fahrMinuten, naechte, km, plaetzeAnzahl, fotosVon, fotosVonEintrag, reiseEnde, nachtNotizen, weitereFotos, eintraegeVon } from '#lib/auswertung.ts';
 import { zeitraum, tagLang, monatJahr, reiseTag, dauer, zahl, preisText, notizZeit, wort } from '#lib/datum.ts';
 import { reiseKosten, summe, nurEuro, wechselkurse, kostenName, type Betraege } from '#lib/kosten.svelte.ts';
 import { wetterArt, tagesWetter } from '#lib/wetter.ts';
@@ -289,7 +289,8 @@ export async function reisePdf(r: Reise, wahl: PdfWahl, fortschritt?: (n: number
 		const teile: string[] = [];
 		if (e.typ === 'drive') {
 			if (e.km) teile.push(`${zahl(e.km)} km`);
-			if (e.minuten) teile.push(dauer(e.minuten));
+			const zeit = fahrMinuten(e);
+			if (zeit) teile.push(dauer(zeit));
 			if (e.via?.length) teile.push('über ' + e.via.map((o) => o.name ?? 'Zwischenziel').join(', '));
 		} else if (e.typ === 'stay') {
 			const n = e.naechte ?? 1;

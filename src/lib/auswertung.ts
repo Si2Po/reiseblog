@@ -27,6 +27,9 @@ export const fotosVon = (reise: string): Foto[] =>
 	daten.fotos.filter((f) => f.reise === reise).sort((a, b) => a.aufgenommen.localeCompare(b.aufgenommen));
 export const fotosVonEintrag = (eintrag: string): Foto[] => daten.fotos.filter((f) => f.eintrag === eintrag);
 
+/** Fahrzeit einer Fahrt: eigene Angabe vor berechneter; 0 = bewusst keine → undefined */
+export const fahrMinuten = (e: Eintrag): number | undefined => (e.fahrzeit === undefined ? e.minuten : e.fahrzeit || undefined);
+
 export const naechte = (reise: string) => eintraegeVon(reise).reduce((s, e) => s + (e.typ === 'stay' ? (e.naechte ?? 1) : 0), 0);
 export const km = (reise: string) => eintraegeVon(reise).reduce((s, e) => s + (e.km ?? 0), 0);
 export const plaetzeAnzahl = (reise: string) => new Set(eintraegeVon(reise).filter((e) => e.typ === 'stay').map((e) => e.platz ?? e.id)).size;

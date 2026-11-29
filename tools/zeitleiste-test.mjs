@@ -116,6 +116,38 @@ ok(wahl2.includes('Norwegen'), '„Hier eintragen“: offene Reise ist vorbelegt
 await p.keyboard.press('Escape');
 await warte(500);
 
+// Fahrzeit selbst angeben (Stau), leeren, berechnete zurückholen
+{
+	await p.goto(BASIS + '#/reise/bsp-no25');
+	await warte(1500);
+	const fahrt = p.locator('.ein', { hasText: 'Jørpeland → Odda' });
+	const details = async () => {
+		if ((await fahrt.locator('.ein-knopf').getAttribute('aria-expanded')) !== 'true') await fahrt.locator('.ein-knopf').click();
+		await warte(300);
+		await fahrt.locator('.aktionen').getByLabel('Mehr').click();
+		await warte(300);
+		await p.getByRole('menuitem', { name: 'Details', exact: true }).click();
+		await warte(600);
+	};
+	await details();
+	await p.getByLabel('Stunden').fill('6');
+	await p.getByLabel('Minuten').fill('15');
+	await p.screenshot({ path: 'tools/bilder/zeitleiste-fahrzeit.png' });
+	await p.getByRole('button', { name: 'Speichern' }).click();
+	await warte(700);
+	ok((await fahrt.locator('.ein-meta').innerText()).includes('6 h 15 min'), 'Eigene Fahrzeit (Stau) wird angezeigt');
+	await details();
+	await p.getByLabel('Fahrzeit leeren').click();
+	await p.getByRole('button', { name: 'Speichern' }).click();
+	await warte(700);
+	ok(!/\d+ h/.test(await fahrt.locator('.ein-meta').innerText()), 'Fahrzeit geleert: keine Zeit mehr angezeigt');
+	await details();
+	await p.getByRole('button', { name: /Berechnete Zeit nehmen/ }).click();
+	await p.getByRole('button', { name: 'Speichern' }).click();
+	await warte(700);
+	ok((await fahrt.locator('.ein-meta').innerText()).includes('3 h 38 min'), 'Berechnete Zeit wieder da');
+}
+
 // Aus der Suche direkt zum gefundenen Eintrag (aufgeklappt und sichtbar)
 await p.goto(BASIS + '#/suche');
 await warte(1000);

@@ -100,6 +100,30 @@
 	let via = $state<Ort[]>([...(v.via ?? [])]);
 	let neuVia = $state<Ort | undefined>();
 	let viaOffen = $state(false);
+	// Fahrzeit: 'berechnet' (aus der Route), 'eigen' (selbst eingetragen) oder 'keine' (bewusst leer)
+	type ZeitArt = 'berechnet' | 'eigen' | 'keine';
+	function zeitArtVon(fahrzeit: number | undefined): ZeitArt {
+		if (fahrzeit === undefined) return 'berechnet';
+		return fahrzeit ? 'eigen' : 'keine';
+	}
+	let zeitArt = $state<ZeitArt>(zeitArtVon(v.fahrzeit));
+	let fzStd = $state<number | null>(v.fahrzeit ? Math.floor(v.fahrzeit / 60) : null);
+	let fzMin = $state<number | null>(v.fahrzeit ? v.fahrzeit % 60 : null);
+	const berechnet = v.minuten;
+	function zeitLeeren() {
+		zeitArt = 'keine';
+		fzStd = fzMin = null;
+	}
+	function zeitBerechnet() {
+		zeitArt = 'berechnet';
+		fzStd = fzMin = null;
+	}
+	/** Wert für das Feld fahrzeit beim Speichern */
+	function fahrzeitWert(): number | undefined {
+		if (zeitArt === 'berechnet') return undefined;
+		if (zeitArt === 'keine') return 0;
+		return (Number(fzStd) || 0) * 60 + (Number(fzMin) || 0);
+	}
 	function viaHinzu(o: Ort) {
 		const i = via.findIndex((x) => x.lat === o.lat && x.lng === o.lng);
 		if (i >= 0) via[i] = o; // Ortsname kam nach
@@ -205,8 +229,8 @@
 			const gleich = !!alt?.von && !!alt?.nach && punkte([alt.von, ...(alt.via ?? []), alt.nach]) === punkte([von, ...via, nach]);
 			const zw = via.length ? via : undefined;
 			neu = gleich
-				? { ...gemeinsam, text: text.trim() || undefined, von, nach, via: zw, route: alt!.route, km: alt!.km, minuten: alt!.minuten, routeOk: alt!.routeOk }
-				: { ...gemeinsam, text: text.trim() || undefined, von, nach, via: zw, routeOk: von && nach ? false : undefined };
+				? { ...gemeinsam, text: text.trim() || undefined, von, nach, via: zw, route: alt!.route, km: alt!.km, minuten: alt!.minuten, routeOk: alt!.routeOk, fahrzeit: fahrzeitWert() }
+				: { ...gemeinsam, text: text.trim() || undefined, von, nach, via: zw, routeOk: von && nach ? false : undefined, fahrzeit: fahrzeitWert() };
 		} else neu = { ...gemeinsam, text: text.trim() || undefined, ort };
 		if (alt) neu.id = alt.id;
 
@@ -354,6 +378,42 @@
 			{:else if von && nach}
 				<p class="route">Die Straßenroute wird nach dem Speichern berechnet.</p>
 			{/if}
+			<!-- Fahrzeit: berechnet aus der Route, selbst überschreibbar (Stau …) oder bewusst leer -->
+			<div class="feld">
+				<span class="name">Fahrzeit</span>
+				<div class="fahrzeit">
+					<label class="teil"
+						><input
+							type="number"
+							inputmode="numeric"
+							min="0"
+							bind:value={fzStd}
+							oninput={() => (zeitArt = 'eigen')}
+							placeholder={zeitArt === 'berechnet' && berechnet ? String(Math.floor(berechnet / 60)) : '–'}
+							aria-label="Stunden"
+						/><span>Std</span></label
+					>
+					<label class="teil"
+						><input
+							type="number"
+							inputmode="numeric"
+							min="0"
+							max="59"
+							bind:value={fzMin}
+							oninput={() => (zeitArt = 'eigen')}
+							placeholder={zeitArt === 'berechnet' && berechnet ? String(berechnet % 60) : '–'}
+							aria-label="Minuten"
+						/><span>Min</span></label
+					>
+					{#if zeitArt !== 'keine'}
+						<button type="button" class="rund" onclick={zeitLeeren} aria-label="Fahrzeit leeren"><X size={14} /></button>
+					{/if}
+				</div>
+				{#if zeitArt === 'keine'}<p class="route">Keine Fahrzeit angegeben.</p>{/if}
+				{#if zeitArt !== 'berechnet' && berechnet}
+					<button type="button" class="berechnet" onclick={zeitBerechnet}>Berechnete Zeit nehmen ({dauer(berechnet)})</button>
+				{/if}
+			</div>
 		{:else}
 			<OrtFeld bind:ort name={typ === 'stay' ? 'Wo übernachtet ihr?' : 'Wo?'} onwahl={ortGewaehlt} />
 		{/if}
@@ -576,6 +636,34 @@
 		background: none;
 		color: var(--text);
 		font-weight: 600;
+	}
+	.fahrzeit {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.fahrzeit .teil {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		flex: 1;
+	}
+	.fahrzeit input {
+		min-width: 0;
+	}
+	.fahrzeit .teil span {
+		color: var(--text-2);
+		font-size: 14px;
+	}
+	.berechnet {
+		align-self: flex-start;
+		margin-top: 6px;
+		padding: 6px 0;
+		border: 0;
+		background: none;
+		color: var(--text-2);
+		font-size: 14px;
+		text-decoration: underline;
 	}
 	.route {
 		margin: -6px 0 16px;

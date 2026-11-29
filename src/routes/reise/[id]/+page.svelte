@@ -33,7 +33,7 @@
 	import { ui, type Aktion } from '#lib/ui.svelte.ts';
 	import { thema } from '#lib/thema.svelte.ts';
 	import { reiseFarbe } from '#lib/farben.ts';
-	import { naechte, km, plaetzeAnzahl, fotosVon, fotosVonEintrag, tage, reiseEnde, weitereFotos, nachtNotizen } from '#lib/auswertung.ts';
+	import { fahrMinuten, naechte, km, plaetzeAnzahl, fotosVon, fotosVonEintrag, tage, reiseEnde, weitereFotos, nachtNotizen } from '#lib/auswertung.ts';
 	import { zeitraum, tagLang, monatJahr, reiseTag, dauer, zahl, preisText, notizZeit, heute, wort } from '#lib/datum.ts';
 	import { fotosWaehlen } from '#lib/fotos/import.ts';
 	import { aktuelleUebernachtung, weiterfahren, zieleInDerNaehe, entfernungText } from '#lib/unterwegs.ts';
@@ -151,7 +151,7 @@
 	function metaText(e: Eintrag): string {
 		if (e.typ === 'drive' && e.von && !e.nach) return 'unterwegs …';
 		if (e.typ === 'drive') {
-			const teile = [e.km ? `${zahl(e.km)} km` : '', e.minuten ? dauer(e.minuten) : ''].filter(Boolean);
+			const teile = [e.km ? `${zahl(e.km)} km` : '', fahrMinuten(e) ? dauer(fahrMinuten(e)!) : ''].filter(Boolean);
 			if (e.via?.length) teile.push('über ' + e.via.map((o) => o.name ?? 'Zwischenziel').join(', '));
 			if (!teile.length && !e.kosten?.length) return e.routeOk === false ? 'Route wird berechnet …' : 'Fahrt';
 			return [...teile, ausgabenText(e)].filter(Boolean).join(' · ');

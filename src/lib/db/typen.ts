@@ -95,6 +95,8 @@ export interface Eintrag extends Basis {
 	route?: LngLat[];
 	km?: number;
 	minuten?: number;
+	/** eigene Fahrzeit in Minuten (z. B. Stau) statt der berechneten; 0 = bewusst keine Angabe */
+	fahrzeit?: number;
 	/** false = gerade Linie, Straßenroute noch nicht berechnet */
 	routeOk?: boolean;
 }
