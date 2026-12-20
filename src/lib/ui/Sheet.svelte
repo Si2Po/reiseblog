@@ -1,7 +1,8 @@
 <!--
   Bottom-Sheet mit drei Höhen (klein, halb, voll), wie in Apple Karten.
-  Ziehen am Kopf geht immer; im Inhalt nur, wenn er ganz oben steht.
-  Inhalt scrollt nur in voller Höhe, sonst bewegt jede Wischbewegung das Sheet.
+  Ziehen am Griff und an der oberen Leiste (Reiter bzw. „Zurück“-Kopf) geht immer.
+  Halb und voll scrollt der Inhalt; ganz oben angekommen zieht ein Wisch nach unten das Sheet kleiner.
+  Lässt sich nichts scrollen, zieht ein Wisch nach oben das Sheet größer. Klein bewegt jede Wischbewegung das Sheet.
 -->
 <script lang="ts" module>
 	export type Hoehe = 'klein' | 'halb' | 'voll';
@@ -70,16 +71,21 @@
 		letzteZeit = performance.now();
 		tempo = 0;
 		modus = 'offen';
-		imInhalt = !!inhalt && ziel instanceof Node && inhalt.contains(ziel);
+		// Reiter und Kopfzeile oben im Inhalt dienen wie der Griff zum Ziehen
+		const leiste = ziel instanceof Element && !!ziel.closest('.reiter, .kopf');
+		imInhalt = !!inhalt && ziel instanceof Node && inhalt.contains(ziel) && !leiste;
 	}
 
 	function bewegen(y: number): boolean {
 		const dy = y - startY;
 		if (modus === 'offen') {
 			if (Math.abs(dy) < 6) return false;
-			if (imInhalt && hoehe === 'voll') {
+			if (imInhalt && hoehe !== 'klein') {
 				const oben = (inhalt?.scrollTop ?? 0) <= 0;
-				modus = oben && dy > 0 ? 'ziehen' : 'scrollen';
+				const kannScrollen = !!inhalt && inhalt.scrollHeight > inhalt.clientHeight + 1;
+				if (oben && dy > 0) modus = 'ziehen';
+				else if (!kannScrollen && dy < 0 && hoehe === 'halb') modus = 'ziehen';
+				else modus = 'scrollen';
 			} else modus = 'ziehen';
 		}
 		if (modus !== 'ziehen') return false;
@@ -144,6 +150,7 @@
 <section
 	class="sheet"
 	class:zieht={ziehen !== null}
+	data-hoehe={hoehe}
 	style:height="{hoehen.voll + 40}px"
 	style:transform="translateY({hoehen.voll + 40 - ziel}px)"
 	ontouchstart={touchstart}
@@ -155,7 +162,13 @@
 >
 	<button class="griff" onclick={griffTippen} aria-label="Größe ändern"><span></span></button>
 	{#if kopf}<div class="kopf">{@render kopf()}</div>{/if}
-	<div class="inhalt" class:scrollt={hoehe === 'voll' && ziehen === null} bind:this={inhalt}>
+	<!-- halb: unten so viel Platz wie vom Sheet verdeckt ist, damit man bis zum Ende scrollen kann -->
+	<div
+		class="inhalt"
+		class:scrollt={hoehe !== 'klein' && ziehen === null}
+		style:--verdeckt="{hoehe === 'halb' ? hoehen.voll - hoehen.halb : 0}px"
+		bind:this={inhalt}
+	>
 		{@render children()}
 	</div>
 </section>
@@ -204,7 +217,7 @@
 		flex: 1;
 		min-height: 0;
 		overflow: hidden;
-		padding-bottom: calc(40px + env(safe-area-inset-bottom));
+		padding-bottom: calc(40px + env(safe-area-inset-bottom) + var(--verdeckt, 0px));
 		user-select: text;
 		-webkit-user-select: text;
 	}

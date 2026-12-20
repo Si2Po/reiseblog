@@ -11,6 +11,15 @@ const fehler = [];
 p.on('pageerror', (e) => fehler.push(e.message));
 const ok = (bed, text) => (console.log((bed ? '✓ ' : '✗ ') + text), bed || fehler.push('Prüfung: ' + text));
 const warte = (ms) => p.waitForTimeout(ms);
+/** wartet, bis die Bedingung stimmt (höchstens ms) – statt fester Wartezeiten bei Karte und Animationen */
+async function bis(fn, ms = 6000) {
+	const t0 = Date.now();
+	while (Date.now() - t0 < ms) {
+		if (await fn()) return true;
+		await new Promise((x) => setTimeout(x, 200));
+	}
+	return false;
+}
 const foto = (n) => p.screenshot({ path: `tools/bilder/zeitleiste-${n}.png` });
 
 /** Wischen mit dem Finger über ein Element (dx in px) */
@@ -166,10 +175,10 @@ await warte(1200);
 const pinsVorher = await p.locator('.fpin').count();
 await p.goto(BASIS + '#/fotos');
 await warte(1500);
-ok((await p.locator('.fpin').count()) > 0, 'Im Fotoalbum stehen die Fotos auf der Karte');
+ok(await bis(async () => (await p.locator('.fpin').count()) > 0), 'Im Fotoalbum stehen die Fotos auf der Karte');
 await p.getByRole('link', { name: 'Reisen' }).click();
 await warte(1200);
-ok((await p.locator('.fpin').count()) === pinsVorher, 'Zurück bei den Reisen gilt wieder die vorige Einstellung');
+ok(await bis(async () => (await p.locator('.fpin').count()) === pinsVorher), 'Zurück bei den Reisen gilt wieder die vorige Einstellung');
 
 // Großansicht: seitlich wischen (leicht schräg) blättert, ohne zu schließen
 await p.goto(BASIS + '#/fotos');
@@ -205,6 +214,39 @@ await foto('8-auf-der-karte');
 const blatt = await p.locator('.raster').first().boundingBox();
 ok(!blatt || blatt.y > 600, '„Auf der Karte“: Blatt ist klein, die Karte hat den Platz');
 
+// Blatt halb offen: Liste scrollt, Reiter-Leiste zieht das Blatt, ganz oben nach unten verkleinert
+{
+	const q = await (await b.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, locale: 'de-DE', hasTouch: true, isMobile: true })).newPage();
+	const c = await q.context().newCDPSession(q);
+	const zug = async (x, y0, y1) => {
+		const t = (type, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+		await t('touchStart', y0);
+		for (let i = 1; i <= 12; i++) {
+			await t('touchMove', y0 + ((y1 - y0) * i) / 12);
+			await q.waitForTimeout(16);
+		}
+		await t('touchEnd', y1);
+		await q.waitForTimeout(700);
+	};
+	const griffY = async () => Math.round((await q.locator('.griff').boundingBox()).y);
+	await q.goto(BASIS);
+	await q.waitForTimeout(2500);
+	await q.getByText('Beispielreisen laden').click();
+	await q.waitForTimeout(1800);
+	const halb = await griffY();
+	await zug(187, 700, 450);
+	const scroll = await q.locator('.inhalt').evaluate((e) => e.scrollTop);
+	ok(scroll > 100 && Math.abs((await griffY()) - halb) < 5, `Halb offen: Liste scrollt (${scroll} px), Blatt bleibt halb`);
+	await q.locator('.inhalt').evaluate((e) => e.scrollTo(0, 0));
+	await q.waitForTimeout(300);
+	const reiter = await q.locator('.reiter').boundingBox();
+	await zug(60, reiter.y + 20, reiter.y - 300);
+	ok((await griffY()) < halb - 200, 'An der Reiter-Leiste nach oben ziehen: Blatt wird groß');
+	await zug(187, 500, 800);
+	ok((await griffY()) > 300, 'Ganz oben nach unten wischen: Blatt wird kleiner');
+	await q.context().close();
+}
+
 await b.close();
 
 // PC: Rechtsklick öffnet das Menü an der Maus
@@ -221,8 +263,7 @@ await q.waitForTimeout(300);
 await q.screenshot({ path: 'tools/bilder/zeitleiste-6-pc.png' });
 ok((await q.locator('.schwebend[role=menu]').count()) === 1, 'PC: Rechtsklick öffnet das Menü an der Maus');
 await q.keyboard.press('Escape');
-await q.waitForTimeout(300);
-ok((await q.locator('.schwebend').count()) === 0, 'PC: Esc schließt das Menü');
+ok(await bis(async () => (await q.locator('.schwebend').count()) === 0), 'PC: Esc schließt das Menü');
 
 // Tastatur: Pfeile innerhalb der Zeitleiste, Kontextmenü-Taste, Menü mit Pfeilen bedienen
 const erster = q.locator('.zeitleiste .ein-knopf').first();

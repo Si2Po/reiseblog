@@ -21,7 +21,7 @@ const warte = (ms) => p.waitForTimeout(ms);
 async function voll() {
 	await p.locator('.griff').click();
 	await warte(250);
-	if (!(await p.locator('.inhalt.scrollt').count())) await p.locator('.griff').click();
+	if (!(await p.locator('.sheet[data-hoehe="voll"]').count())) await p.locator('.griff').click();
 	await warte(450);
 }
 

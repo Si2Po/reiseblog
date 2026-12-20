@@ -35,7 +35,7 @@ for (const geraet of geraete) {
 		if (handy) {
 			await page.locator('.griff').click();
 			await page.waitForTimeout(250);
-			if (!(await page.locator('.inhalt.scrollt').count())) await page.locator('.griff').click();
+			if (!(await page.locator('.sheet[data-hoehe="voll"]').count())) await page.locator('.griff').click();
 			await page.waitForTimeout(500);
 		}
 	};

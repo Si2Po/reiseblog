@@ -101,7 +101,7 @@ async function geraet(name, versatz = 0) {
 async function voll(p) {
 	await p.locator('.griff').click();
 	await p.waitForTimeout(250);
-	if (!(await p.locator('.inhalt.scrollt').count())) await p.locator('.griff').click();
+	if (!(await p.locator('.sheet[data-hoehe="voll"]').count())) await p.locator('.griff').click();
 	await p.waitForTimeout(400);
 }
 async function anmelden(p) {

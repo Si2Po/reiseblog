@@ -18,7 +18,7 @@ const foto = (p, n) => p.screenshot({ path: `tools/bilder/rundgang-${n}.png` });
 async function voll(p) {
 	await p.locator('.griff').click();
 	await w(p, 250);
-	if (!(await p.locator('.inhalt.scrollt').count())) await p.locator('.griff').click();
+	if (!(await p.locator('.sheet[data-hoehe="voll"]').count())) await p.locator('.griff').click();
 	await w(p, 450);
 }
 const p = handy;

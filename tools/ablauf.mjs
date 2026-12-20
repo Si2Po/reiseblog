@@ -21,7 +21,7 @@ const foto = (n) => p.screenshot({ path: `tools/bilder/ablauf-${n}.png` });
 const voll = async () => {
 	await p.locator('.griff').click();
 	await p.waitForTimeout(250);
-	if (!(await p.locator('.inhalt.scrollt').count())) await p.locator('.griff').click();
+	if (!(await p.locator('.sheet[data-hoehe="voll"]').count())) await p.locator('.griff').click();
 	await p.waitForTimeout(500);
 };
 p.on('console', (m) => m.type() !== 'error' && /Foto|foto/.test(m.text()) && console.log('  [Konsole] ' + m.text()));
