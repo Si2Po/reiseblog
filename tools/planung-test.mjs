@@ -115,6 +115,15 @@ await p.getByRole('button', { name: `${erster} später` }).click();
 await warte(600);
 ok((await p.locator('.geplant .ziel b').nth(1).innerText()).trim() === erster, 'Pfeil „später“ schiebt das Ziel eins nach hinten');
 await foto('3b-geplante-route');
+// Ziel bearbeiten (Notiz) behält seine Stelle in der Route
+const reihe = await namen();
+await p.locator('.geplant .ziel').nth(2).click();
+await warte(600);
+await p.locator('.dialog textarea').fill('Früh hin, sonst voll.');
+await p.getByRole('button', { name: 'Speichern' }).click();
+await warte(700);
+ok((await namen()) === reihe, 'Ziel bearbeiten: Reihenfolge bleibt');
+
 await foto('4-geplant');
 
 // --- Nächte automatisch + Weiterfahren ---

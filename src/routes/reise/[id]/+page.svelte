@@ -79,7 +79,10 @@
 	const weitere = $derived(r ? weitereFotos(r.id) : []);
 	// Während der Reise: gemerkte Ziele in der Nähe (GPS oder aktuelle Übernachtung)
 	const nahe = $derived(r && laufendeReise()?.id === r.id ? zieleInDerNaehe().slice(0, 5) : []);
-	const geplant = $derived(geplanteZiele(id).filter((z) => !nahe.some((n) => n.ziel.id === z.id)));
+	/** alle offenen Ziele der Reise in Routen-Reihenfolge (wie auf der Karte) */
+	const alleGeplant = $derived(geplanteZiele(id));
+	/** davon angezeigt unter „Geplant“ (Ziele in der Nähe stehen während der Reise oben extra) */
+	const geplant = $derived(alleGeplant.filter((z) => !nahe.some((n) => n.ziel.id === z.id)));
 	const posten = $derived(r ? reiseKosten(r.id) : []);
 	const gesamt = $derived(summe(posten));
 	// Reise in der Zukunft ohne Einträge: Planung statt leerer Kennzahlen zeigen
@@ -191,11 +194,14 @@
 	const notiz = (e: Eintrag, datum: string) => (ui.dialog = { art: 'notiz', eintrag: e.id, datum });
 // --- geplante Route ---
 	let rechnet = $state(false);
+	const nummer = (z: Ziel) => alleGeplant.findIndex((x) => x.id === z.id) + 1;
 	async function vorschlagen() {
-		const alt = geplant.map((z) => z.id);
+		const alt = alleGeplant.map((z) => z.id);
 		const neu = reihenfolgeVorschlagen(geplant);
 		const vorher = wegLaenge(geplant);
-		await reihenfolgeSpeichern(neu);
+		// gerade nicht angezeigte Ziele (in der Nähe) bleiben dahinter in der Reihenfolge
+		const versteckt = alleGeplant.filter((z) => !geplant.includes(z));
+		await reihenfolgeSpeichern([...neu, ...versteckt]);
 		const gespart = Math.round((vorher - wegLaenge(neu)) / 1000);
 		ui.zeige(
 			gespart > 0 ? `Neue Reihenfolge – ca. ${zahl(gespart)} km kürzer` : 'Reihenfolge ist schon die kürzeste',
@@ -216,8 +222,8 @@
 	/** Rechtsklick (PC) auf ein geplantes Ziel */
 	function zielMenue(z: Ziel, i: number) {
 		const punkte: Aktion[] = [{ text: 'Details', icon: PencilSimple, los: () => (ui.dialog = { art: 'ziel', id: z.id }) }];
-		if (i > 0) punkte.push({ text: 'Früher', icon: CaretUp, los: () => verschieben(id, z.id, -1) });
-		if (i < geplant.length - 1) punkte.push({ text: 'Später', icon: CaretDown, los: () => verschieben(id, z.id, 1) });
+		if (i > 0) punkte.push({ text: 'Früher', icon: CaretUp, los: () => verschieben(id, z.id, -1, geplant.map((x) => x.id)) });
+		if (i < geplant.length - 1) punkte.push({ text: 'Später', icon: CaretDown, los: () => verschieben(id, z.id, 1, geplant.map((x) => x.id)) });
 		punkte.push({ text: 'Auf der Karte', icon: MapPin, los: () => ui.zeigeOrt(z.ort, 12) });
 		return { titel: z.name, punkte };
 	}
@@ -345,21 +351,22 @@
 		{#if geplant.length || r.start > heute()}
 			<!-- ab zwei Zielen: nummeriert, umsortierbar, mit Länge der Route -->
 			{@const alsRoute = geplant.length > 1}
-			{@const route = alsRoute ? aktuellePlanRoute(r, geplant) : undefined}
+			{@const route = alsRoute ? aktuellePlanRoute(r, alleGeplant) : undefined}
 			<section class="geplant">
 				<h4>Geplant{#if alsRoute}<small class="zahl"> · {geplant.length} Ziele</small>{/if}</h4>
 				<ul class="ziel-liste" {@attach pfeile('.ziel')}>
 					{#each geplant as z, i (z.id)}
 						<li {@attach kontext(() => zielMenue(z, i))}>
 							<button class="ziel" onclick={() => ((ui.dialog = { art: 'ziel', id: z.id }), ui.zeigeOrt(z.ort, 12))}>
-								{#if alsRoute}<span class="nr zahl" style:background={zielFarbe(z.art, thema.dunkel)}>{i + 1}</span>
+								<!-- Nummer wie auf der Karte (dort zählen auch Ziele in der Nähe mit) -->
+								{#if alsRoute}<span class="nr zahl" style:background={zielFarbe(z.art, thema.dunkel)}>{nummer(z)}</span>
 								{:else}<span class="punkt" style:background={zielFarbe(z.art, thema.dunkel)}></span>{/if}
 								<span class="z-txt"><b>{z.name}</b><span>{ZIEL_ART[z.art]}{z.ort.name && z.ort.name !== z.name ? ` · ${z.ort.name}` : ''}</span></span>
 							</button>
 							{#if alsRoute}
 								<span class="schieben">
-									<button class="rund-klein" disabled={i === 0} onclick={() => verschieben(r.id, z.id, -1)} aria-label="{z.name} früher"><CaretUp size={16} /></button>
-									<button class="rund-klein" disabled={i === geplant.length - 1} onclick={() => verschieben(r.id, z.id, 1)} aria-label="{z.name} später"
+									<button class="rund-klein" disabled={i === 0} onclick={() => verschieben(r.id, z.id, -1, geplant.map((x) => x.id))} aria-label="{z.name} früher"><CaretUp size={16} /></button>
+									<button class="rund-klein" disabled={i === geplant.length - 1} onclick={() => verschieben(r.id, z.id, 1, geplant.map((x) => x.id))} aria-label="{z.name} später"
 										><CaretDown size={16} /></button
 									>
 								</span>
@@ -371,7 +378,7 @@
 					<div class="plan">
 						<p class="zahl">
 							{#if route}Straßenroute: {zahl(route.km)} km · {dauer(route.minuten)} Fahrt
-							{:else}Ca. {zahl(Math.round(wegLaenge(geplant) / 1000))} km Luftlinie{/if}
+							{:else}Ca. {zahl(Math.round(wegLaenge(alleGeplant) / 1000))} km Luftlinie{/if}
 						</p>
 						<div class="plan-knoepfe">
 							{#if geplant.length > 2}<button onclick={vorschlagen}><Sparkle size={16} /> Reihenfolge vorschlagen</button>{/if}
@@ -897,8 +904,8 @@
 	.schieben .rund-klein {
 		display: grid;
 		place-items: center;
-		width: 36px;
-		height: 36px;
+		width: 44px;
+		height: 44px;
 		padding: 0;
 		border: 1px solid var(--linie);
 		border-radius: 50%;

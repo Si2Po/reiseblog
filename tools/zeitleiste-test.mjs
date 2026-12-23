@@ -337,6 +337,15 @@ await tagCider.locator('.lose button img').first().dragTo(ciderPc.locator('.ein-
 await q.waitForTimeout(800);
 ok((await ciderPc.locator('.beim-eintrag img').count()) === vorherBilder + 1, 'PC: Foto auf einen Eintrag gezogen steht jetzt dort');
 
+// auch aus dem Fotostreifen oben: auf den ersten Eintrag direkt darunter ziehen
+const rolig = q.locator('.ein.typ-stay', { hasText: 'Roligheden Camping' });
+await q.locator('.leiste-inhalt').evaluate((e) => e.scrollTo(0, 0));
+await q.waitForTimeout(300);
+const vorherRolig = await rolig.locator('.beim-eintrag img').count();
+await q.locator('.streifen button img').first().dragTo(rolig.locator('.ein-titel'));
+await q.waitForTimeout(800);
+ok((await rolig.locator('.beim-eintrag img').count()) === vorherRolig + 1, 'PC: Foto aus dem Fotostreifen auf einen Eintrag gezogen');
+
 await b2.close();
 
 console.log(fehler.length ? '\nFEHLER:\n' + fehler.join('\n') : '\nAlles gut.');

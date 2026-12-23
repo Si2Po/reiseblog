@@ -71,13 +71,18 @@ export async function reihenfolgeSpeichern(ziele: Ziel[]) {
 	for (const [i, z] of ziele.entries()) if (z.ord !== i) await daten.speichern('ziele', { ...z, ord: i });
 }
 
-/** Ein Ziel einen Platz nach oben (-1) oder unten (+1) schieben */
-export async function verschieben(reise: string, id: string, richtung: -1 | 1) {
+/**
+ * Ein Ziel einen Platz nach oben (-1) oder unten (+1) schieben – mit seinem Nachbarn in der angezeigten Liste
+ * (`sichtbar`; während einer Reise stehen Ziele in der Nähe in einem eigenen Abschnitt). Gespeichert wird die ganze Reihenfolge.
+ */
+export async function verschieben(reise: string, id: string, richtung: -1 | 1, sichtbar?: string[]) {
 	const liste = geplanteZiele(reise);
-	const i = liste.findIndex((z) => z.id === id);
-	const j = i + richtung;
-	if (i < 0 || j < 0 || j >= liste.length) return;
-	[liste[i], liste[j]] = [liste[j], liste[i]];
+	const reihe = sichtbar ?? liste.map((z) => z.id);
+	const nachbar = reihe[reihe.indexOf(id) + richtung];
+	const a = liste.findIndex((z) => z.id === id);
+	const b = liste.findIndex((z) => z.id === nachbar);
+	if (!nachbar || a < 0 || b < 0) return;
+	[liste[a], liste[b]] = [liste[b], liste[a]];
 	await reihenfolgeSpeichern(liste);
 }
 
