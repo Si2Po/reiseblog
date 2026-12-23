@@ -13,6 +13,8 @@
 	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
 	import { dateiTeilen, herunterladen, mitFinger, kannTeilen } from '#lib/db/sicherung.ts';
 	import type { PdfWahl } from '#lib/pdf/reisePdf.ts';
+	import Path from 'phosphor-svelte/lib/Path';
+	import { reiseGpx } from '#lib/gpx.ts';
 
 	let { reise }: { reise: string } = $props();
 	// svelte-ignore state_referenced_locally
@@ -61,6 +63,13 @@
 	}
 
 	const finger = mitFinger();
+	/** GPX entsteht sofort – deshalb direkt teilen bzw. herunterladen (iOS erlaubt das Teilen-Menü nur direkt nach dem Tipp) */
+	async function gpx() {
+		if (!r) return;
+		const f = reiseGpx(r);
+		if (finger) await dateiTeilen(f);
+		else herunterladen(f);
+	}
 	async function teilen() {
 		if (!datei) return;
 		await dateiTeilen(datei);
@@ -108,6 +117,8 @@
 				<input type="checkbox" bind:checked={wahl.kosten} disabled={laeuft} />
 			</label>
 		{/if}
+		<!-- nur die Strecken und Orte, z. B. fürs Navi oder Google Earth -->
+		<button class="gpx" onclick={gpx} disabled={laeuft}><Path size={18} /> Nur die Route als GPX-Datei</button>
 		{#if stand}<p class="grau">{stand}</p>{/if}
 		{#if fehler}<p class="fehler">{fehler}</p>{/if}
 	{/if}
@@ -128,6 +139,19 @@
 </Dialog>
 
 <style>
+	.gpx {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		margin-top: 6px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--text-2);
+		font-size: 15px;
+		font-weight: 550;
+	}
 	.einleitung {
 		margin: 0 0 14px;
 		line-height: 1.45;

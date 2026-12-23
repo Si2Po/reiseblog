@@ -5,6 +5,9 @@
 	import ArrowRight from 'phosphor-svelte/lib/ArrowRight';
 	import PencilSimple from 'phosphor-svelte/lib/PencilSimple';
 	import FilePdf from 'phosphor-svelte/lib/FilePdf';
+	import Path from 'phosphor-svelte/lib/Path';
+	import { reiseGpx } from '#lib/gpx.ts';
+	import { herunterladen } from '#lib/db/sicherung.ts';
 	import type { Aktion } from '#lib/ui.svelte.ts';
 	import type { Reise } from '#lib/db/typen.ts';
 	import { onMount } from 'svelte';
@@ -39,7 +42,10 @@
 			{ text: 'Öffnen', icon: ArrowRight, los: () => goto(`#/reise/${r.id}`) },
 			{ text: 'Details', icon: PencilSimple, los: () => (ui.dialog = { art: 'reise', id: r.id }) }
 		];
-		if (naechte(r.id) || km(r.id)) punkte.push({ text: 'Als PDF', icon: FilePdf, los: () => (ui.dialog = { art: 'pdf', reise: r.id }) });
+		if (naechte(r.id) || km(r.id)) {
+			punkte.push({ text: 'Als PDF', icon: FilePdf, los: () => (ui.dialog = { art: 'pdf', reise: r.id }) });
+			punkte.push({ text: 'Route als GPX', icon: Path, los: () => herunterladen(reiseGpx(r)) });
+		}
 		return { titel: r.titel, punkte };
 	}
 

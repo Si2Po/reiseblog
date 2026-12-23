@@ -20,7 +20,21 @@ await p.getByText('Beispielreisen laden').click();
 await warte(1500);
 await p.locator('a.reise').nth(1).click();
 await warte(1500);
-await p.getByLabel('Als PDF').click();
+// GPX-Datei: Strecken und Wegpunkte
+{
+	await p.getByRole('button', { name: 'Als PDF' }).click();
+	await warte(500);
+	const [g] = await Promise.all([p.waitForEvent('download'), p.locator('.dialog .gpx').click()]);
+	const gpxPfad = 'tools/bilder/reise.gpx';
+	await g.saveAs(gpxPfad);
+	const gpx = (await import('node:fs')).readFileSync(gpxPfad, 'utf8');
+	const strecken = (gpx.match(/<trk>/g) ?? []).length,
+		punkte = (gpx.match(/<wpt /g) ?? []).length;
+	ok(gpx.startsWith('<?xml') && strecken === 4 && punkte >= 9 && gpx.indexOf('<wpt') < gpx.indexOf('<trk>'), `GPX: ${strecken} Fahrten, ${punkte} Orte (${g.suggestedFilename()})`);
+	await p.locator('.dialog').getByRole('button', { name: 'Abbrechen' }).click();
+	await warte(300);
+}
+await p.getByRole('button', { name: 'Als PDF' }).click();
 await warte(600);
 await p.screenshot({ path: 'tools/bilder/pdf-dialog.png' });
 ok(await p.getByText('PDF erstellen').isVisible(), 'PDF-Dialog offen');
