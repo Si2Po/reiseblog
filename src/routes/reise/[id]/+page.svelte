@@ -8,6 +8,7 @@
 	import { pfeile } from '#lib/ui/pfeile.ts';
 	import { kontext } from '#lib/ui/kontext.ts';
 	import { fotoAktionen } from '#lib/fotos/aktionen.ts';
+	import { fotoZiehbar, fotoAblage } from '#lib/fotos/ziehen.ts';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { untrack } from 'svelte';
@@ -249,7 +250,7 @@
 	{#if fotos.length}
 		<div class="fotoreihe">
 			{#each fotos.slice(0, 5) as f, i (f.id)}
-				<button onclick={() => grossAb(fotos, i)} aria-label="Foto ansehen" {@attach kontext(() => fotoAktionen(f, () => grossAb(fotos, i)))}>
+				<button onclick={() => grossAb(fotos, i)} aria-label="Foto ansehen" {@attach kontext(() => fotoAktionen(f, () => grossAb(fotos, i)))} {@attach fotoZiehbar(f.id)}>
 					<img alt="" src={f.vorschau} />
 				</button>
 			{/each}
@@ -317,7 +318,7 @@
 		{#if fs.length}
 			<div class="streifen" {@attach pfeile('button', 'zeile')}>
 				{#each fs as f, i (f.id)}
-					<button onclick={() => grossAb(fs, i)} aria-label="Foto ansehen"><img alt="" src={f.vorschau} /></button>
+					<button onclick={() => grossAb(fs, i)} aria-label="Foto ansehen" {@attach fotoZiehbar(f.id)}><img alt="" src={f.vorschau} /></button>
 				{/each}
 				<button class="mehr" onclick={() => fotosWaehlen({ reise: r.id })}><Camera size={22} /><span>Fotos</span></button>
 			</div>
@@ -388,7 +389,8 @@
 			{#each liste as tag (tag.datum)}
 				{@const ersteNacht = tag.eintraege.findIndex((e) => e.typ === 'stay')}
 				<li class="tag">
-					<div class="tagkopf">
+					<!-- Foto auf den Tag ziehen = nur zur Reise (erscheint am Aufnahmetag) -->
+					<div class="tagkopf" {@attach fotoAblage(() => ({ reise: r.id }))}>
 						<span class="tagnr zahl">Tag {reiseTag(r.start, tag.datum)}</span>
 						<span>{tagLang(tag.datum)}</span>
 						{#if tagesWetter(tag)}
@@ -406,7 +408,7 @@
 						{#each tag.naechte as nacht (nacht.eintrag.id + nacht.nr)}
 							{@const e = nacht.eintrag}
 							{@const schluessel = e.id + ':' + nacht.nr}
-							<div class="ein folge" class:markiert={offen === schluessel}>
+							<div class="ein folge" class:markiert={offen === schluessel} {@attach fotoAblage(() => ({ reise: e.reise, eintrag: e.id }))}>
 								<Wischzeile
 									links={[{ text: 'Details', icon: PencilSimple, los: () => bearbeiten(e) }]}
 									rechts={{ text: 'Hinzufügen', icon: Plus, los: () => hinzufuegen(e, tag.datum) }}
@@ -430,7 +432,7 @@
 						{#if i === ersteNacht}{@render folgeNaechte()}{/if}
 						{@const Sym = SYMBOL[e.typ]}
 						{@const ef = fotosVonEintrag(e.id)}
-						<div class="ein typ-{e.typ}" class:markiert={offen === e.id} id="e-{e.id}">
+						<div class="ein typ-{e.typ}" class:markiert={offen === e.id} id="e-{e.id}" {@attach fotoAblage(() => ({ reise: e.reise, eintrag: e.id }))}>
 							<Wischzeile
 								links={[
 									{ text: 'Löschen', icon: Trash, gefahr: true, los: () => loeschen(e) },
@@ -696,6 +698,13 @@
 		scroll-margin-top: 64px;
 		border-radius: var(--radius);
 		transition: background 0.3s;
+	}
+	/* Foto wird gerade darüber gezogen (PC) */
+	.ein:global(.ablage),
+	.tagkopf:global(.ablage) {
+		outline: 2px dashed var(--rf);
+		outline-offset: 2px;
+		background: color-mix(in srgb, var(--rf) 12%, transparent);
 	}
 	.ein.markiert {
 		background: color-mix(in srgb, var(--rf) 12%, transparent);

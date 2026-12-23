@@ -294,6 +294,18 @@ await q.keyboard.press('ArrowDown');
 const idx2 = await q.evaluate(() => [...document.querySelectorAll('.raster button')].indexOf(document.activeElement));
 ok(idx2 > 1, 'Tastatur: Pfeil runter geht eine Reihe tiefer (' + idx2 + ')');
 
+// PC: Foto per Ziehen einem Eintrag zuordnen
+await q.goto(BASIS + '#/reise/bsp-no25');
+await q.waitForTimeout(1800);
+const ciderPc = q.locator('.ein', { hasText: 'Cider-Probe' });
+const vorherBilder = await ciderPc.locator('.beim-eintrag img').count();
+// loses Foto vom selben Tag (liegt direkt darüber) auf den Ausflug ziehen
+const tagCider = q.locator('li.tag', { has: ciderPc });
+await tagCider.scrollIntoViewIfNeeded();
+await tagCider.locator('.lose button img').first().dragTo(ciderPc.locator('.ein-titel'));
+await q.waitForTimeout(800);
+ok((await ciderPc.locator('.beim-eintrag img').count()) === vorherBilder + 1, 'PC: Foto auf einen Eintrag gezogen steht jetzt dort');
+
 await b2.close();
 
 console.log(fehler.length ? '\nFEHLER:\n' + fehler.join('\n') : '\nAlles gut.');
