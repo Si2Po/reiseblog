@@ -31,7 +31,7 @@
 		}
 	})();
 	// Kosten stehen absichtlich nie automatisch drin: das PDF ist zum Weitergeben gedacht
-	let wahl = $state<PdfWahl>({ fotos: gemerkt?.fotos ?? true, texte: gemerkt?.texte ?? true, kosten: false });
+	let wahl = $state<PdfWahl>({ fotos: gemerkt?.fotos ?? true, fotobuch: gemerkt?.fotobuch ?? false, texte: gemerkt?.texte ?? true, kosten: false });
 	let laeuft = $state(false);
 	let stand = $state('');
 	let datei = $state<File | null>(null);
@@ -45,7 +45,7 @@
 		fehler = '';
 		stand = 'PDF wird erstellt …';
 		try {
-			localStorage.setItem(WAHL_KEY, JSON.stringify({ fotos: wahl.fotos, texte: wahl.texte }));
+			localStorage.setItem(WAHL_KEY, JSON.stringify({ fotos: wahl.fotos, fotobuch: wahl.fotobuch, texte: wahl.texte }));
 		} catch {
 			/* privater Modus */
 		}
@@ -91,6 +91,12 @@
 				<span>Fotos<small>{anzahlFotos} {anzahlFotos === 1 ? 'Foto' : 'Fotos'} – größere Datei</small></span>
 				<input type="checkbox" bind:checked={wahl.fotos} disabled={laeuft} />
 			</label>
+			{#if wahl.fotos}
+				<label class="schalter">
+					<span>Als Fotobuch<small>Fotos groß – das erste jedes Tages über die ganze Breite</small></span>
+					<input type="checkbox" bind:checked={wahl.fotobuch} disabled={laeuft} />
+				</label>
+			{/if}
 		{/if}
 		<label class="schalter">
 			<span>Texte und Notizen<small>Beschreibungen und Notizen zu den Nächten</small></span>

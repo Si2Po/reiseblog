@@ -5,10 +5,12 @@
 
   Aufbau: Titel, Kennzahlen, Titelbild, Karte mit Route (ohne Internet: Skizze nur aus den Linien
   der Reise, siehe karte.ts), dann Tag für Tag die Einträge wie in der Zeitleiste, am Ende die Kosten.
-  Was hinein kommt, wählt man vorher: Fotos, Texte/Notizen, Kosten (Standard: aus).
-  Schrift: Helvetica (in jedem PDF-Leser eingebaut, kann nur Zeichen aus „WinAnsi“ – deshalb `t()`).
+  Was hinein kommt, wählt man vorher: Fotos (wahlweise als Fotobuch mit großen Bildern), Texte/Notizen,
+  Kosten (Standard: aus).
+  Schrift: Instrument Sans wie in der App (siehe schriftLaden), sonst Helvetica (nur „WinAnsi“-Zeichen, deshalb `t()`).
 */
 import type { jsPDF as JsPdf } from 'jspdf';
+import { asset } from '$app/paths';
 import { daten } from '#lib/db/daten.svelte.ts';
 import { tage, fahrMinuten, naechte, km, plaetzeAnzahl, fotosVon, fotosVonEintrag, reiseEnde, nachtNotizen, weitereFotos, eintraegeVon } from '#lib/auswertung.ts';
 import { zeitraum, tagLang, monatJahr, reiseTag, dauer, zahl, preisText, notizZeit, wort } from '#lib/datum.ts';
@@ -21,6 +23,8 @@ import { type Eintrag, type Foto, type LngLat, type Notiz, type Reise } from '#l
 
 export interface PdfWahl {
 	fotos: boolean;
+	/** Fotobuch: Fotos groß (erstes je Tag über die ganze Breite, dann zwei nebeneinander) */
+	fotobuch?: boolean;
 	texte: boolean;
 	kosten: boolean;
 }
@@ -39,15 +43,47 @@ const PT = 0.3528; // 1 pt in mm
 
 const TYP_NAME = { stay: 'Übernachtung', drive: 'Fahrt', outing: 'Ausflug' } as const;
 
-/** Nur Zeichen, die Helvetica im PDF kann (WinAnsi); Pfeile und Emojis werden ersetzt bzw. weggelassen */
+/*
+  Schrift: Instrument Sans wie in der App (static/fonts, OFL), als TTF eingebettet. Gelingt das Laden
+  nicht (z. B. offline ohne Zwischenspeicher), nimmt das PDF Helvetica – die kann nur „WinAnsi“-Zeichen,
+  deshalb ersetzt t() dann Pfeile usw. Instrument Sans kann Latein samt Erweiterungen (ø, ł, č …), €, °, →.
+*/
+let eigeneSchrift = false;
 const WIN_ANSI_EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+/** Zeichen, die Instrument Sans nicht hat (Emojis, Sterne …), fallen weg */
+const NICHT_IN_SCHRIFT = /[^\u0000-\u024F\u2013\u2014\u2018-\u201E\u2022\u2026\u20AC\u2192]/gu;
 function t(s: string): string {
-	return s
+	const einfach = s.replace(/≈\s*/g, 'ca. ').replace(/[\u202f\u2009]/g, ' ');
+	if (eigeneSchrift) return einfach.replace(NICHT_IN_SCHRIFT, '');
+	return einfach
 		.replace(/\s*→\s*/g, ' – ')
-		.replace(/≈\s*/g, 'ca. ')
-		.replace(/[  ]/g, ' ')
-		.replace(/[^\u0000-ÿ]/g, (z) => (WIN_ANSI_EXTRA.includes(z) ? z : ''))
+		.replace(/[^\u0000-\u00ff]/g, (z) => (WIN_ANSI_EXTRA.includes(z) ? z : ''))
 		.replace(/[\u0080-\u009f]/g, '');
+}
+
+function base64(buf: ArrayBuffer): string {
+	const u = new Uint8Array(buf);
+	let s = '';
+	for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+	return btoa(s);
+}
+
+/** Instrument Sans (normal + fett) ins PDF laden; false = es bleibt bei Helvetica */
+async function schriftLaden(doc: JsPdf): Promise<boolean> {
+	try {
+		for (const [datei, art] of [
+			['InstrumentSans-Regular.ttf', 'normal'],
+			['InstrumentSans-Bold.ttf', 'bold']
+		] as const) {
+			const r = await fetch(asset(`fonts/${datei}`));
+			if (!r.ok) return false;
+			doc.addFileToVFS(datei, base64(await r.arrayBuffer()));
+			doc.addFont(datei, 'Instrument', art);
+		}
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 /** Foto als JPEG im Seitenverhältnis b:h zuschneiden (Mitte, wie object-fit: cover) */
@@ -100,7 +136,9 @@ class Bau {
 		if (this.y + h > UNTEN) this.neueSeite();
 	}
 	schrift(groesse: number, art: 'normal' | 'bold' | 'italic' = 'normal', farbe = TEXT) {
-		this.doc.setFont('helvetica', art);
+		// Instrument Sans hat hier keine Kursive – dann normal
+		if (eigeneSchrift) this.doc.setFont('Instrument', art === 'italic' ? 'normal' : art);
+		else this.doc.setFont('helvetica', art);
 		this.doc.setFontSize(groesse);
 		this.doc.setTextColor(farbe);
 	}
@@ -122,6 +160,7 @@ class Bau {
 export async function reisePdf(r: Reise, wahl: PdfWahl, fortschritt?: (n: number, von: number, text?: string) => void): Promise<File> {
 	const { jsPDF } = await import('jspdf');
 	const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+	eigeneSchrift = await schriftLaden(doc);
 	doc.setProperties({ title: t(r.titel), creator: 'Reiseblog' });
 	const farbe = reiseFarbe(r.farbe, false);
 	const b = new Bau(doc, farbe);
@@ -266,16 +305,26 @@ export async function reisePdf(r: Reise, wahl: PdfWahl, fortschritt?: (n: number
 			b.y += 1.5;
 		}
 	};
-	const SPALTEN = 3;
+	// Tagebuch: drei kleine Fotos je Reihe. Fotobuch: erstes groß über die ganze Breite, dann zwei je Reihe.
+	const SPALTEN = wahl.fotobuch ? 2 : 3;
 	const ABSTAND = 2.5;
 	const FB = (INNEN - 8 - (SPALTEN - 1) * ABSTAND) / SPALTEN;
 	const FH = FB * 0.75;
+	const GROSS_B = INNEN - 8;
+	const GROSS_H = GROSS_B * 0.62;
 	const fotoRaster = async (fs: Foto[]) => {
 		if (!wahl.fotos || !fs.length) return;
 		// erst laden, dann setzen: Fotos, die nicht zu laden sind, hinterlassen keine Lücke
-		const bilder = (await Promise.all(fs.map((f) => foto(f, 760, 570)))).filter((x): x is string => !!x);
-		if (!bilder.length) return;
+		const gross = wahl.fotobuch ? await foto(fs[0], 1500, Math.round(1500 * 0.62)) : null;
+		const rest = gross ? fs.slice(1) : fs;
+		const bilder = (await Promise.all(rest.map((f) => foto(f, 900, 675)))).filter((x): x is string => !!x);
+		if (!gross && !bilder.length) return;
 		b.y += 1.5;
+		if (gross) {
+			b.platz(GROSS_H + ABSTAND);
+			doc.addImage(gross, 'JPEG', RAND + 8, b.y, GROSS_B, GROSS_H, undefined, 'FAST');
+			b.y += GROSS_H + ABSTAND;
+		}
 		for (let i = 0; i < bilder.length; i += SPALTEN) {
 			b.platz(FH + ABSTAND);
 			bilder.slice(i, i + SPALTEN).forEach((bild, k) => doc.addImage(bild, 'JPEG', RAND + 8 + k * (FB + ABSTAND), b.y, FB, FH, undefined, 'FAST'));
@@ -344,7 +393,8 @@ export async function reisePdf(r: Reise, wahl: PdfWahl, fortschritt?: (n: number
 	}
 	for (const tag of liste) {
 		// Tageskopf nicht allein unten auf der Seite stehen lassen
-		b.platz(10 + (wahl.fotos && tag.fotos.length ? FH + 4 : 18));
+		const erstesFoto = wahl.fotobuch ? GROSS_H : FH;
+		b.platz(10 + (wahl.fotos && tag.fotos.length ? erstesFoto + 4 : 18));
 		// Tageskopf: „TAG 1“ in Reisefarbe, Datum, Wetter rechts
 		const nr = t(`TAG ${reiseTag(r.start, tag.datum)}`);
 		b.schrift(8.5, 'bold', '#ffffff');

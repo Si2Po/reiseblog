@@ -27,6 +27,7 @@ ok(await p.getByText('PDF erstellen').isVisible(), 'PDF-Dialog offen');
 const kosten = p.locator('label.schalter', { hasText: 'Kosten' }).locator('input');
 ok(!(await kosten.isChecked()), 'Kosten sind standardmäßig aus');
 await kosten.check();
+await p.locator('label.schalter', { hasText: 'Als Fotobuch' }).locator('input').check();
 await p.getByText('PDF erstellen').click();
 await p.getByRole('button', { name: 'Herunterladen' }).waitFor({ timeout: 60000 }).catch(async () => { await p.screenshot({ path: 'tools/bilder/pdf-haengt.png' }); console.log('Fehler bisher:', fehler); process.exit(1); });
 await p.screenshot({ path: 'tools/bilder/pdf-fertig.png' });
@@ -36,6 +37,7 @@ await dl.saveAs(ziel);
 const fs = await import('node:fs');
 const roh = fs.readFileSync(ziel);
 ok(roh.subarray(0, 5).toString() === '%PDF-', `PDF heruntergeladen (${Math.round(roh.length / 1024)} KB, ${dl.suggestedFilename()})`);
+ok(roh.includes('/BaseFont /Instrument'), 'PDF nutzt die Schrift der App (Instrument Sans)');
 
 // Fotoalbum: alle Fotos, Großansicht, „Zur Reise“
 await p.goto(BASIS + '#/fotos');
