@@ -121,8 +121,12 @@
 		map.fitBounds(b as LngLatBoundsLike, { padding: rand, duration: 1300, maxZoom, essential: true });
 	}
 	export function zeigePunkt(lng: number, lat: number, rand: Rand, zoom = 12) {
-		// nie herauszoomen, wenn man schon näher dran ist
-		map?.flyTo({ center: [lng, lat], zoom: Math.max(zoom, map.getZoom()), padding: rand, duration: 1300, essential: true });
+		// nie herauszoomen, wenn man schon näher dran ist.
+		// Rand als Verschiebung (offset), nicht als padding: flyTo merkt sich padding dauerhaft, und fitBounds zählt
+		// es danach noch einmal dazu. Am kleinen iPhone ist der Rand dann höher als der Bildschirm und die Karte
+		// springt nicht mehr auf die Reise (MapLibre: „Invalid LngLat (NaN, -90)“).
+		const offset: [number, number] = [(rand.left - rand.right) / 2, (rand.top - rand.bottom) / 2];
+		map?.flyTo({ center: [lng, lat], zoom: Math.max(zoom, map.getZoom()), offset, duration: 1300, essential: true });
 	}
 	/** Mitte des sichtbaren Bereichs (berücksichtigt den Rand) */
 	export function mitte(): { lat: number; lng: number } | null {
