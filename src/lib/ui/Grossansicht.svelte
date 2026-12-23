@@ -103,24 +103,67 @@
 
 	// Wischen: Die Richtung wird nach den ersten Pixeln festgelegt – seitwärts blättert nur,
 	// nach unten schließt nur (sonst wackelt das Bild beim Blättern, als wolle es zugehen).
+	// Zoomen: zwei Finger auseinander, Doppeltippen (PC: Doppelklick); vergrößert verschiebt ein Finger das Bild.
 	let x0 = 0,
 		y0 = 0,
-		richtung: 'x' | 'y' | null = null,
+		richtung: 'x' | 'y' | 'zoom' | 'schieben' | null = null,
 		dx = $state(0),
 		dy = $state(0),
 		zieht = $state(false);
+	let zoom = $state(1),
+		px = $state(0),
+		py = $state(0);
+	let startAbstand = 0,
+		startZoom = 1,
+		startPx = 0,
+		startPy = 0,
+		letzterTipp = 0,
+		aufKnopf = false;
+	$effect(() => {
+		// anderes Foto: wieder ganz zeigen
+		void foto?.id;
+		zoom = 1;
+		px = py = 0;
+	});
+	const abstandFinger = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+	function zoomUmschalten() {
+		if (zoom > 1) {
+			zoom = 1;
+			px = py = 0;
+		} else zoom = 2.5;
+	}
 	function start(e: TouchEvent) {
 		// im Datumsfeld nicht wischen
-		if (e.touches.length !== 1 || (e.target as HTMLElement).closest('.datum')) return;
+		if ((e.target as HTMLElement).closest('.datum')) return;
+		if (e.touches.length === 2) {
+			richtung = 'zoom';
+			startAbstand = abstandFinger(e.touches);
+			startZoom = zoom;
+			zieht = true;
+			return;
+		}
+		if (e.touches.length !== 1) return;
+		aufKnopf = !!(e.target as HTMLElement).closest('button');
 		x0 = e.touches[0].clientX;
 		y0 = e.touches[0].clientY;
-		richtung = null;
+		startPx = px;
+		startPy = py;
+		richtung = zoom > 1 ? 'schieben' : null;
 		zieht = true;
 	}
 	function bewegen(e: TouchEvent) {
 		if (!zieht) return;
+		if (richtung === 'zoom') {
+			if (e.touches.length === 2) zoom = Math.min(4, Math.max(1, (startZoom * abstandFinger(e.touches)) / startAbstand));
+			return;
+		}
 		const mx = e.touches[0].clientX - x0,
 			my = e.touches[0].clientY - y0;
+		if (richtung === 'schieben') {
+			px = startPx + mx;
+			py = startPy + my;
+			return;
+		}
 		if (!richtung) {
 			if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
 			richtung = Math.abs(mx) > Math.abs(my) ? 'x' : 'y';
@@ -128,14 +171,27 @@
 		if (richtung === 'x') dx = mx;
 		else dy = Math.max(0, my);
 	}
-	function ende() {
-		if (!zieht) return;
+	function ende(e: TouchEvent) {
+		if (!zieht || e.touches.length) return;
 		zieht = false;
-		if (richtung === 'y' && dy > 110) zu();
+		if (richtung === 'zoom') {
+			if (zoom < 1.1) {
+				zoom = 1;
+				px = py = 0;
+			}
+		} else if (richtung === null && !aufKnopf) {
+			// Tippen ohne Bewegung: zweimal schnell = zoomen
+			if (Date.now() - letzterTipp < 300) zoomUmschalten();
+			letzterTipp = Date.now();
+		} else if (richtung === 'y' && dy > 110) zu();
 		else if (richtung === 'x' && dx < -60) blaettern(1);
 		else if (richtung === 'x' && dx > 60) blaettern(-1);
 		dx = dy = 0;
+		richtung = null;
 	}
+	const bildTransform = $derived(
+		zoom > 1 ? `translate(${px}px, ${py}px) scale(${zoom})` : `translate(${dx}px, ${dy}px) scale(${1 - Math.min(dy / 1600, 0.15)})`
+	);
 </script>
 
 <svelte:window
@@ -146,6 +202,7 @@
 			if (e.key === 'Escape') datumOffen = false;
 			return;
 		}
+		if (zoom > 1 && e.key === 'Escape') return zoomUmschalten();
 		if (e.key === 'ArrowRight') blaettern(1);
 		else if (e.key === 'ArrowLeft') blaettern(-1);
 		else if (e.key === 'Escape') zu();
@@ -169,7 +226,8 @@
 			alt=""
 			src={url}
 			class:zieht
-			style:transform="translate({dx}px, {dy}px) scale({1 - Math.min(dy / 1600, 0.15)})"
+			style:transform={bildTransform}
+			ondblclick={zoomUmschalten}
 		/>
 		{#if g.ids.length > 1}
 			<button class="blatt links" onclick={() => blaettern(-1)} aria-label="Vorheriges Foto"><CaretLeft size={26} /></button>

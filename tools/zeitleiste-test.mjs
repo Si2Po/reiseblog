@@ -205,6 +205,37 @@ for (let i = 1; i <= 10; i++) {
 await t2('touchEnd', 220, 500);
 await warte(500);
 ok((await p.locator('.gross').count()) === 0, 'Nach unten wischen schließt');
+// Zoomen: zwei Finger auseinander → größer; vergrößert wischen blättert nicht; Doppeltippen → wieder ganz
+await p.locator('.raster button').first().click();
+await warte(600);
+const skala = async () => p.locator('.gross img').evaluate((i) => new DOMMatrix(getComputedStyle(i).transform).a);
+const zwei = (type, a, b2) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: a, y: 400, id: 1 }, { x: b2, y: 400, id: 2 }] });
+await zwei('touchStart', 170, 205);
+for (let i = 1; i <= 10; i++) {
+	await zwei('touchMove', 170 - i * 8, 205 + i * 8);
+	await warte(16);
+}
+await zwei('touchEnd');
+await warte(400);
+ok((await skala()) > 2, `Zwei Finger auseinander: Foto vergrößert (×${(await skala()).toFixed(1)})`);
+const zaehler = await p.locator('.gross').innerText();
+await t2('touchStart', 300, 400);
+for (let i = 1; i <= 10; i++) {
+	await t2('touchMove', 300 - i * 20, 400);
+	await warte(16);
+}
+await t2('touchEnd', 100, 400);
+await warte(400);
+ok((await p.locator('.gross').innerText()) === zaehler, 'Vergrößert: Wischen verschiebt das Bild statt zu blättern');
+for (const _ of [1, 2]) {
+	await t2('touchStart', 200, 300);
+	await t2('touchEnd', 200, 300);
+	await warte(80);
+}
+await warte(400);
+ok(Math.abs((await skala()) - 1) < 0.01, 'Doppeltippen: wieder ganz');
+await p.keyboard.press('Escape');
+await warte(400);
 // „Auf der Karte“ macht das Blatt klein
 await p.locator('.raster button').first().click();
 await warte(600);
