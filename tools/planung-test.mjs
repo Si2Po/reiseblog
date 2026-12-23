@@ -50,6 +50,17 @@ await foto('1b-statistik-2025');
 await p.getByRole('button', { name: 'Alle Jahre zeigen' }).click();
 await warte(400);
 ok((await p.locator('.balken:not(.jahre) li').count()) === 3, 'Alle Jahre wieder: 3 Länder');
+// Land antippen: nur dieses Land, mit Reisen und Plätzen dort; „Im Schnitt“
+ok((await p.locator('.schnitt div').count()) >= 3, `Im Schnitt: ${(await p.locator('.schnitt').innerText()).replace(/\s+/g, ' ')}`);
+await p.locator('.waehlbar button', { hasText: 'Norwegen' }).click();
+await warte(600);
+const kachelNo = (await p.locator('.kacheln').innerText()).replace(/\s+/g, ' ');
+ok(/^1 Land 13 Nächte/.test(kachelNo) && /\b1 Reise\b/.test(kachelNo), 'Nur Norwegen: 13 Nächte, 1 Reise (' + kachelNo + ')');
+ok((await p.locator('h4', { hasText: 'Plätze in Norwegen' }).count()) === 1 && (await p.locator('.dort-plaetze li').count()) === 5, 'Plätze in Norwegen: 5');
+await foto('1c-statistik-norwegen');
+await p.getByRole('button', { name: 'Alle Länder zeigen' }).click();
+await warte(400);
+
 
 // --- Plätze: Karte + Filter ---
 await p.goto(BASIS + '#/plaetze');
