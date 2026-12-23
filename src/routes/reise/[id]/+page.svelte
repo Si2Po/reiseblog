@@ -25,6 +25,12 @@
 	import Trash from 'phosphor-svelte/lib/Trash';
 	import CaretRight from 'phosphor-svelte/lib/CaretRight';
 	import Kopf from '#lib/ui/Kopf.svelte';
+	import CaretUp from 'phosphor-svelte/lib/CaretUp';
+	import CaretDown from 'phosphor-svelte/lib/CaretDown';
+	import Sparkle from 'phosphor-svelte/lib/Sparkle';
+	import Path from 'phosphor-svelte/lib/Path';
+	import MapPin from 'phosphor-svelte/lib/MapPin';
+	import { geplanteZiele, wegLaenge, reihenfolgeVorschlagen, reihenfolgeSpeichern, verschieben, aktuellePlanRoute, planRouteBerechnen } from '#lib/planung.ts';
 	import Wischzeile from '#lib/ui/Wischzeile.svelte';
 	import DotsThree from 'phosphor-svelte/lib/DotsThree';
 	import Coins from 'phosphor-svelte/lib/Coins';
@@ -42,7 +48,7 @@
 	import { reiseKosten, summe, wechselkurse, nurEuro, kostenName, type Betraege } from '#lib/kosten.svelte.ts';
 	import { zielFarbe } from '#lib/map/zusatz.ts';
 	import Flag from 'phosphor-svelte/lib/Flag';
-	import type { Eintrag, Foto } from '#lib/db/typen.ts';
+	import type { Eintrag, Foto, Ziel } from '#lib/db/typen.ts';
 	import { TYP_NAME, ZIEL_ART } from '#lib/db/typen.ts';
 
 	async function losfahren(e: Eintrag) {
@@ -72,7 +78,7 @@
 	const weitere = $derived(r ? weitereFotos(r.id) : []);
 	// Während der Reise: gemerkte Ziele in der Nähe (GPS oder aktuelle Übernachtung)
 	const nahe = $derived(r && laufendeReise()?.id === r.id ? zieleInDerNaehe().slice(0, 5) : []);
-	const geplant = $derived(daten.ziele.filter((z) => z.reise === id && !z.erledigt && !nahe.some((n) => n.ziel.id === z.id)));
+	const geplant = $derived(geplanteZiele(id).filter((z) => !nahe.some((n) => n.ziel.id === z.id)));
 	const posten = $derived(r ? reiseKosten(r.id) : []);
 	const gesamt = $derived(summe(posten));
 	// Reise in der Zukunft ohne Einträge: Planung statt leerer Kennzahlen zeigen
@@ -182,6 +188,39 @@
 		ui.dialog = { art: 'eintrag', vorlage: { reise: id, datum: letzter ?? r?.start } };
 	}
 	const notiz = (e: Eintrag, datum: string) => (ui.dialog = { art: 'notiz', eintrag: e.id, datum });
+// --- geplante Route ---
+	let rechnet = $state(false);
+	async function vorschlagen() {
+		const alt = geplant.map((z) => z.id);
+		const neu = reihenfolgeVorschlagen(geplant);
+		const vorher = wegLaenge(geplant);
+		await reihenfolgeSpeichern(neu);
+		const gespart = Math.round((vorher - wegLaenge(neu)) / 1000);
+		ui.zeige(
+			gespart > 0 ? `Neue Reihenfolge – ca. ${zahl(gespart)} km kürzer` : 'Reihenfolge ist schon die kürzeste',
+			gespart > 0 ? () => reihenfolgeSpeichern(alt.map((id) => daten.ziel(id)!).filter(Boolean)) : undefined
+		);
+	}
+	async function routeRechnen() {
+		if (!r) return;
+		rechnet = true;
+		try {
+			await planRouteBerechnen(r);
+		} catch (e) {
+			ui.zeige((e as Error).message);
+		} finally {
+			rechnet = false;
+		}
+	}
+	/** Rechtsklick (PC) auf ein geplantes Ziel */
+	function zielMenue(z: Ziel, i: number) {
+		const punkte: Aktion[] = [{ text: 'Details', icon: PencilSimple, los: () => (ui.dialog = { art: 'ziel', id: z.id }) }];
+		if (i > 0) punkte.push({ text: 'Früher', icon: CaretUp, los: () => verschieben(id, z.id, -1) });
+		if (i < geplant.length - 1) punkte.push({ text: 'Später', icon: CaretDown, los: () => verschieben(id, z.id, 1) });
+		punkte.push({ text: 'Auf der Karte', icon: MapPin, los: () => ui.zeigeOrt(z.ort, 12) });
+		return { titel: z.name, punkte };
+	}
+
 	const bearbeiten = (e: Eintrag) => (ui.dialog = { art: 'eintrag', id: e.id });
 
 	/** Was sich zu einem Eintrag hinzufügen lässt (Wischen nach rechts, „…“) */
@@ -303,14 +342,40 @@
 		{/if}
 
 		{#if geplant.length || r.start > heute()}
+			{@const route = geplant.length > 1 ? aktuellePlanRoute(r, geplant) : undefined}
 			<section class="geplant">
-				<h4>Geplant</h4>
-				{#each geplant as z (z.id)}
-					<button class="ziel" onclick={() => ((ui.dialog = { art: 'ziel', id: z.id }), ui.zeigeOrt(z.ort, 12))}>
-						<span class="punkt" style:background={zielFarbe(z.art, thema.dunkel)}></span>
-						<span class="z-txt"><b>{z.name}</b><span>{ZIEL_ART[z.art]}{z.ort.name && z.ort.name !== z.name ? ` · ${z.ort.name}` : ''}</span></span>
-					</button>
-				{/each}
+				<h4>Geplant{#if geplant.length > 1}<small class="zahl"> · {geplant.length} Ziele</small>{/if}</h4>
+				<ul class="ziel-liste" {@attach pfeile('.ziel')}>
+					{#each geplant as z, i (z.id)}
+						<li {@attach kontext(() => zielMenue(z, i))}>
+							<button class="ziel" onclick={() => ((ui.dialog = { art: 'ziel', id: z.id }), ui.zeigeOrt(z.ort, 12))}>
+								{#if geplant.length > 1}<span class="nr zahl" style:background={zielFarbe(z.art, thema.dunkel)}>{i + 1}</span>
+								{:else}<span class="punkt" style:background={zielFarbe(z.art, thema.dunkel)}></span>{/if}
+								<span class="z-txt"><b>{z.name}</b><span>{ZIEL_ART[z.art]}{z.ort.name && z.ort.name !== z.name ? ` · ${z.ort.name}` : ''}</span></span>
+							</button>
+							{#if geplant.length > 1}
+								<span class="schieben">
+									<button class="rund-klein" disabled={i === 0} onclick={() => verschieben(r.id, z.id, -1)} aria-label="{z.name} früher"><CaretUp size={16} /></button>
+									<button class="rund-klein" disabled={i === geplant.length - 1} onclick={() => verschieben(r.id, z.id, 1)} aria-label="{z.name} später"
+										><CaretDown size={16} /></button
+									>
+								</span>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+				{#if geplant.length > 1}
+					<div class="plan">
+						<p class="zahl">
+							{#if route}Straßenroute: {zahl(route.km)} km · {dauer(route.minuten)} Fahrt
+							{:else}Ca. {zahl(Math.round(wegLaenge(geplant) / 1000))} km Luftlinie{/if}
+						</p>
+						<div class="plan-knoepfe">
+							{#if geplant.length > 2}<button onclick={vorschlagen}><Sparkle size={16} /> Reihenfolge vorschlagen</button>{/if}
+							{#if !route}<button onclick={routeRechnen} disabled={rechnet}><Path size={16} /> {rechnet ? 'Wird berechnet …' : 'Straßenroute'}</button>{/if}
+						</div>
+					</div>
+				{/if}
 				<button class="ziel-neu" onclick={() => (ui.dialog = { art: 'ziel', vorlage: { reise: r.id } })}><Flag size={16} /> Ziel für diese Reise merken</button>
 			</section>
 		{/if}
@@ -787,6 +852,82 @@
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--text-2);
+	}
+	.ziel-liste {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.ziel-liste li {
+		display: flex;
+		align-items: center;
+		border-bottom: 1px solid var(--linie);
+	}
+	.ziel-liste .ziel {
+		flex: 1;
+		border-bottom: 0;
+	}
+	.nr {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 26px;
+		height: 26px;
+		border: 2px solid var(--signal);
+		border-radius: 50%;
+		color: #fff;
+		font-size: 13px;
+		font-weight: 700;
+	}
+	.schieben {
+		display: flex;
+		gap: 4px;
+	}
+	.schieben .rund-klein {
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		border: 1px solid var(--linie);
+		border-radius: 50%;
+		background: var(--flaeche);
+		color: var(--text-2);
+	}
+	.schieben .rund-klein:disabled {
+		opacity: 0.3;
+	}
+	.plan {
+		margin: 10px 0 4px;
+		padding: 10px 12px;
+		border-radius: var(--radius);
+		background: var(--flaeche-2);
+	}
+	.plan p {
+		margin: 0 0 8px;
+		font-weight: 600;
+	}
+	.plan-knoepfe {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.plan-knoepfe button {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 36px;
+		padding: 0 12px;
+		border: 1px solid var(--linie);
+		border-radius: 18px;
+		background: var(--flaeche);
+		font-size: 14px;
+		font-weight: 550;
+	}
+	.geplant h4 small {
+		font-weight: 500;
+		letter-spacing: 0;
+		text-transform: none;
 	}
 	.ziel {
 		display: flex;

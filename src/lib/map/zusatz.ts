@@ -2,6 +2,7 @@
 import { daten } from '#lib/db/daten.svelte.ts';
 import { platzBewertung } from '#lib/auswertung.ts';
 import { reiseFarbe } from '#lib/farben.ts';
+import { geplanteZiele } from '#lib/planung.ts';
 import type { ZielArt } from '#lib/db/typen.ts';
 
 type FC = GeoJSON.FeatureCollection;
@@ -51,12 +52,11 @@ export function zusatzFuer(route: string | null, param: string | undefined, dunk
 		};
 	}
 	if (route === '/reise/[id]' && param) {
-		// geplante Ziele dieser Reise
+		// geplante Ziele dieser Reise, mit Nummer der Route
+		const ziele = geplanteZiele(param);
 		return {
 			type: 'FeatureCollection',
-			features: daten.ziele
-				.filter((z) => z.reise === param && !z.erledigt)
-				.map((z) => punkt(z.id, z.name, z.ort.lat, z.ort.lng, zielFarbe(z.art, dunkel), dunkel ? '#ffd23f' : '#f2c230'))
+			features: ziele.map((z, i) => punkt(z.id, ziele.length > 1 ? `${i + 1} · ${z.name}` : z.name, z.ort.lat, z.ort.lng, zielFarbe(z.art, dunkel), dunkel ? '#ffd23f' : '#f2c230'))
 		};
 	}
 	return leer;

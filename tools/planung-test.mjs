@@ -100,6 +100,21 @@ await p.goto(BASIS + '#/reise/bsp-sc27');
 await warte(1800);
 await voll();
 ok((await p.locator('.geplant .ziel').count()) === 4, `Schottland: ${await p.locator('.geplant .ziel').count()} geplante Ziele`);
+// Geplante Route: nummeriert, Luftlinie, Reihenfolge vorschlagen (kürzer), umsortieren
+const namen = async () => (await p.locator('.geplant .ziel b').allInnerTexts()).join(' → ');
+const kmText = async () => (await p.locator('.plan p').innerText()).trim();
+ok((await p.locator('.geplant .nr').count()) === 4 && /Luftlinie/.test(await kmText()), `Route: nummeriert, ${await kmText()}`);
+const vorher = await namen();
+const kmVorher = Number((await kmText()).replace(/\D/g, ''));
+await p.getByRole('button', { name: 'Reihenfolge vorschlagen' }).click();
+await warte(800);
+const kmNachher = Number((await kmText()).replace(/\D/g, ''));
+ok(kmNachher <= kmVorher, `Vorschlag: ${vorher} (${kmVorher} km) ⇒ ${await namen()} (${kmNachher} km)`);
+const erster = (await p.locator('.geplant .ziel b').first().innerText()).trim();
+await p.getByRole('button', { name: `${erster} später` }).click();
+await warte(600);
+ok((await p.locator('.geplant .ziel b').nth(1).innerText()).trim() === erster, 'Pfeil „später“ schiebt das Ziel eins nach hinten');
+await foto('3b-geplante-route');
 await foto('4-geplant');
 
 // --- Nächte automatisch + Weiterfahren ---

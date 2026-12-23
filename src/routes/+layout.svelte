@@ -20,6 +20,7 @@
 	import KartenSuche from '#lib/map/KartenSuche.svelte';
 	import PinLeiste from '#lib/map/PinLeiste.svelte';
 	import { zusatzFuer } from '#lib/map/zusatz.ts';
+	import { geplanteZiele, aktuellePlanRoute } from '#lib/planung.ts';
 	import ZielFormular from '#lib/formulare/ZielFormular.svelte';
 	import PdfDialog from '#lib/formulare/PdfDialog.svelte';
 	import FotoZuordnen from '#lib/formulare/FotoZuordnen.svelte';
@@ -80,9 +81,24 @@
 
 	// --- Kartendaten aus den Einträgen ---
 	const farbeVon = (reise: string) => reiseFarbe(daten.reise(reise)?.farbe ?? 0, thema.dunkel);
+	// Geplante Route der gerade offenen Reise (gestrichelt, bzw. Straßenroute, wenn berechnet)
+	const planLinie = $derived.by((): GeoJSON.Feature[] => {
+		if (page.route.id !== '/reise/[id]') return [];
+		const r = daten.reise(page.params.id);
+		const ziele = r ? geplanteZiele(r.id) : [];
+		if (!r || ziele.length < 2) return [];
+		const strasse = aktuellePlanRoute(r, ziele);
+		return [
+			{
+				type: 'Feature',
+				properties: { id: 'plan-' + r.id, reise: r.id, farbe: farbeVon(r.id), gerade: !strasse },
+				geometry: { type: 'LineString', coordinates: strasse ? strasse.route : ziele.map((z) => [z.ort.lng, z.ort.lat]) }
+			}
+		];
+	});
 	const linien = $derived<GeoJSON.FeatureCollection>({
 		type: 'FeatureCollection',
-		features: daten.eintraege
+		features: [...planLinie, ...daten.eintraege
 			.filter((e) => e.typ === 'drive' && (e.route?.length || (e.von && e.nach)))
 			.map((e) => ({
 				type: 'Feature',
@@ -91,7 +107,8 @@
 					type: 'LineString',
 					coordinates: e.route?.length ? e.route : [[e.von!.lng, e.von!.lat], [e.nach!.lng, e.nach!.lat]]
 				}
-			}))
+			}) as GeoJSON.Feature)
+		]
 	});
 	const punkte = $derived<GeoJSON.FeatureCollection>({
 		type: 'FeatureCollection',

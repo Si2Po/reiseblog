@@ -57,6 +57,8 @@ export interface Reise extends Basis {
 	/** Foto-ID fürs Titelbild */
 	titelbild?: string;
 	notiz?: string;
+	/** berechnete Straßenroute durch die geplanten Ziele (gilt nur, solange `schluessel` zur Reihenfolge passt) */
+	planRoute?: { route: LngLat[]; km: number; minuten: number; schluessel: string };
 }
 
 export type Typ = 'stay' | 'drive' | 'outing';
@@ -162,6 +164,8 @@ export interface Ziel extends Basis {
 	reise?: string;
 	/** erledigt: ID des Eintrags, mit dem man dort war */
 	erledigt?: string;
+	/** Position in der geplanten Route der Reise (0, 1, 2 …) */
+	ord?: number;
 }
 
 export interface Tabellen {
