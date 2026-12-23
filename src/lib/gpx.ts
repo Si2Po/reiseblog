@@ -29,24 +29,24 @@ function strecke(name: string, punkte: LngLat[]): string {
 }
 
 export function reiseGpx(r: Reise): File {
-	const teile: string[] = [];
+	// Wegpunkte gehören laut GPX-Schema vor die Strecken – deshalb getrennt sammeln
+	const wegpunkte: string[] = [];
+	const strecken: string[] = [];
 	for (const e of eintraegeVon(r.id)) {
 		if (e.typ === 'drive') {
 			const punkte: LngLat[] = e.route?.length
 				? e.route
 				: [e.von, ...(e.via ?? []), e.nach].filter((o): o is NonNullable<typeof o> => !!o).map((o): LngLat => [o.lng, o.lat]);
-			if (punkte.length > 1) teile.push(strecke(`${e.datum} ${e.titel}`, punkte));
+			if (punkte.length > 1) strecken.push(strecke(`${e.datum} ${e.titel}`, punkte));
 		} else if (e.ort) {
-			teile.push(wegpunkt(e.ort.lat, e.ort.lng, e.titel, e.typ === 'stay' ? 'Übernachtung' : 'Ausflug', e.datum, e.text));
+			wegpunkte.push(wegpunkt(e.ort.lat, e.ort.lng, e.titel, e.typ === 'stay' ? 'Übernachtung' : 'Ausflug', e.datum, e.text));
 		}
 	}
-	for (const [i, z] of geplanteZiele(r.id).entries()) teile.push(wegpunkt(z.ort.lat, z.ort.lng, `${i + 1}. ${z.name}`, 'Geplant', undefined, z.notiz));
-	// Wegpunkte gehören laut GPX-Schema vor die Strecken
-	const sortiert = [...teile.filter((t) => t.startsWith('<wpt')), ...teile.filter((t) => t.startsWith('<trk'))];
+	for (const [i, z] of geplanteZiele(r.id).entries()) wegpunkte.push(wegpunkt(z.ort.lat, z.ort.lng, `${i + 1}. ${z.name}`, 'Geplant', undefined, z.notiz));
 	const inhalt = `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Reiseblog" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>${xml(r.titel)}</name></metadata>
-${sortiert.join('\n')}
+${[...wegpunkte, ...strecken].join('\n')}
 </gpx>
 `;
 	const name = r.titel.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Reise';

@@ -199,7 +199,7 @@
 		const gespart = Math.round((vorher - wegLaenge(neu)) / 1000);
 		ui.zeige(
 			gespart > 0 ? `Neue Reihenfolge – ca. ${zahl(gespart)} km kürzer` : 'Reihenfolge ist schon die kürzeste',
-			gespart > 0 ? () => reihenfolgeSpeichern(alt.map((id) => daten.ziel(id)!).filter(Boolean)) : undefined
+			gespart > 0 ? () => reihenfolgeSpeichern(alt.map((id) => daten.ziel(id)).filter((z): z is Ziel => !!z)) : undefined
 		);
 	}
 	async function routeRechnen() {
@@ -343,18 +343,20 @@
 		{/if}
 
 		{#if geplant.length || r.start > heute()}
-			{@const route = geplant.length > 1 ? aktuellePlanRoute(r, geplant) : undefined}
+			<!-- ab zwei Zielen: nummeriert, umsortierbar, mit Länge der Route -->
+			{@const alsRoute = geplant.length > 1}
+			{@const route = alsRoute ? aktuellePlanRoute(r, geplant) : undefined}
 			<section class="geplant">
-				<h4>Geplant{#if geplant.length > 1}<small class="zahl"> · {geplant.length} Ziele</small>{/if}</h4>
+				<h4>Geplant{#if alsRoute}<small class="zahl"> · {geplant.length} Ziele</small>{/if}</h4>
 				<ul class="ziel-liste" {@attach pfeile('.ziel')}>
 					{#each geplant as z, i (z.id)}
 						<li {@attach kontext(() => zielMenue(z, i))}>
 							<button class="ziel" onclick={() => ((ui.dialog = { art: 'ziel', id: z.id }), ui.zeigeOrt(z.ort, 12))}>
-								{#if geplant.length > 1}<span class="nr zahl" style:background={zielFarbe(z.art, thema.dunkel)}>{i + 1}</span>
+								{#if alsRoute}<span class="nr zahl" style:background={zielFarbe(z.art, thema.dunkel)}>{i + 1}</span>
 								{:else}<span class="punkt" style:background={zielFarbe(z.art, thema.dunkel)}></span>{/if}
 								<span class="z-txt"><b>{z.name}</b><span>{ZIEL_ART[z.art]}{z.ort.name && z.ort.name !== z.name ? ` · ${z.ort.name}` : ''}</span></span>
 							</button>
-							{#if geplant.length > 1}
+							{#if alsRoute}
 								<span class="schieben">
 									<button class="rund-klein" disabled={i === 0} onclick={() => verschieben(r.id, z.id, -1)} aria-label="{z.name} früher"><CaretUp size={16} /></button>
 									<button class="rund-klein" disabled={i === geplant.length - 1} onclick={() => verschieben(r.id, z.id, 1)} aria-label="{z.name} später"
@@ -365,7 +367,7 @@
 						</li>
 					{/each}
 				</ul>
-				{#if geplant.length > 1}
+				{#if alsRoute}
 					<div class="plan">
 						<p class="zahl">
 							{#if route}Straßenroute: {zahl(route.km)} km · {dauer(route.minuten)} Fahrt
