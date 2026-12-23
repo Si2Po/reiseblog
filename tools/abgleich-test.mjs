@@ -15,6 +15,7 @@ let uhr = Date.parse('2026-01-01T00:00:00Z');
 const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'test@beispiel.de', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
 const sitzung = () => ({ access_token: 'tok', token_type: 'bearer', expires_in: 360000, expires_at: Math.floor(Date.now() / 1000) + 360000, refresh_token: 'ref', user });
 
+let neuesAnmeldePasswort = null;
 async function supabase(route) {
 	const req = route.request();
 	const url = new URL(req.url());
@@ -25,6 +26,7 @@ async function supabase(route) {
 	const body = () => (req.postData() ? JSON.parse(req.postData()) : null);
 
 	if (p.startsWith('/auth/v1/token') || p.startsWith('/auth/v1/signup')) return json(sitzung());
+	if (p === '/auth/v1/user' && m === 'PUT') neuesAnmeldePasswort = body()?.password;
 	if (p === '/auth/v1/user') return json(user);
 	if (p === '/auth/v1/logout') return route.fulfill({ status: 204 });
 	// Fotospeicher (privat): hochladen und authentifiziert herunterladen
@@ -264,6 +266,16 @@ await cc.waitForTimeout(500);
 ok((await cc.locator('.reiter .punkt').count()) === 1, 'Änderung wartet: Punkt am Zahnrad');
 await cc.waitForTimeout(5000);
 ok((await cc.locator('.reiter .punkt').count()) === 0, 'Nach dem Abgleich ist der Punkt weg');
+
+// Anmelde-Passwort ändern (nicht das Tagebuch-Passwort)
+await bb.goto(BASIS + '#/einstellungen');
+await voll(bb);
+await bb.getByRole('button', { name: 'Anmelde-Passwort ändern' }).click();
+await bb.getByLabel('Neues Anmelde-Passwort').fill('ganzneu99');
+await bb.getByLabel('Noch einmal').fill('ganzneu99');
+await bb.getByRole('button', { name: 'Passwort ändern', exact: true }).click();
+await bb.waitForTimeout(1000);
+ok(neuesAnmeldePasswort === 'ganzneu99', 'Anmelde-Passwort wird beim Server geändert');
 
 // Abmelden entfernt den Schlüssel vom Gerät
 await bb.goto(BASIS + '#/einstellungen');

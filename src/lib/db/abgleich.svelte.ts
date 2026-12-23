@@ -111,6 +111,14 @@ class Abgleich {
 		if (tresor.offen) await this.tresorBereit();
 	}
 
+	/** Anmelde-Passwort ändern (nicht das Tagebuch-Passwort) */
+	async passwortAendern(neu: string) {
+		const c = await this.client();
+		if (!c) throw new Error('Abgleich ist nicht eingerichtet.');
+		const { error } = await c.auth.updateUser({ password: neu });
+		if (error) throw new Error(fehlerText(error));
+	}
+
 	async abmelden() {
 		const c = await this.client();
 		await c?.auth.signOut();

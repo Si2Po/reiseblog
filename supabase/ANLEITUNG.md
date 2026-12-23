@@ -35,6 +35,10 @@ Supabase speichert deine Reisen und Fotos online, damit iPhone und PC dasselbe z
 4. Jedes weitere Gerät (z. B. das deiner Partnerin): mit demselben Konto anmelden und einmal das Tagebuch-Passwort eingeben.
 5. Danach in Supabase **Authentication → Sign In / Providers** „**Allow new users to sign up**“ ausschalten. Dann kann niemand sonst ein Konto in deinem Projekt anlegen.
 
+## Passwort vergessen
+- **Anmelde-Passwort:** `supabase/passwort_setzen.sql` im SQL Editor ausfüllen und ausführen (Anleitung steht in der Datei). Danach in der App unter Konto → „Anmelde-Passwort ändern“ ein eigenes setzen.
+- **Tagebuch-Passwort:** In der App mit dem **Notfall-Code** entsperren und ein neues festlegen. Ohne Passwort und Code lässt es sich nicht zurückholen – auch nicht über die Datenbank (das ist der Sinn der Verschlüsselung).
+
 ## 6. Wecker einschalten
 Kostenlose Supabase-Projekte schlafen nach 7 Tagen ohne Nutzung ein. Der GitHub-Ablauf `wecker.yml` ruft die Datenbank deshalb jeden Tag einmal kurz an. Er nimmt Adresse und Schlüssel automatisch aus `src/lib/config.ts`; du musst nichts weiter tun. Prüfen kannst du ihn auf GitHub unter **Actions → Wecker**.
 
@@ -44,4 +48,4 @@ Neue Funktionen bringen manchmal eine kleine SQL-Datei in `supabase/schritte/` m
 | Datei | Inhalt | ausgeführt |
 |---|---|---|
 | `komplett.sql` | Grundausstattung (Dokumente, Freigaben, Fotospeicher, Wecker) | ☑ |
-| `schritte/01_verschluesselung.sql` | Verschlüsselung (Tresor, privater Fotospeicher), Teilen entfernt | ☐ |
+| `schritte/01_verschluesselung.sql` | Verschlüsselung (Tresor, privater Fotospeicher), Teilen entfernt | ☑ |

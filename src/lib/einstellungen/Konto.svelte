@@ -3,6 +3,9 @@
 	import ArrowsClockwise from 'phosphor-svelte/lib/ArrowsClockwise';
 	import CheckCircle from 'phosphor-svelte/lib/CheckCircle';
 	import WarningCircle from 'phosphor-svelte/lib/WarningCircle';
+	import Key from 'phosphor-svelte/lib/Key';
+	import CaretDown from 'phosphor-svelte/lib/CaretDown';
+	import { slide } from 'svelte/transition';
 	import { abgleich, wartetText } from '#lib/db/abgleich.svelte.ts';
 	import { tresor } from '#lib/db/tresor.svelte.ts';
 	import Tresor from './Tresor.svelte';
@@ -24,6 +27,26 @@
 			ui.zeige(neu ? 'Konto angelegt' : 'Angemeldet');
 		} catch (e) {
 			fehler = (e as Error).message;
+		} finally {
+			laeuft = false;
+		}
+	}
+	// Anmelde-Passwort ändern
+	let pwOffen = $state(false);
+	let neuPw = $state('');
+	let neuPw2 = $state('');
+	let pwFehler = $state('');
+	const neuOk = $derived(neuPw.length >= 6 && neuPw === neuPw2);
+	async function pwSpeichern() {
+		pwFehler = '';
+		laeuft = true;
+		try {
+			await abgleich.passwortAendern(neuPw);
+			neuPw = neuPw2 = '';
+			pwOffen = false;
+			ui.zeige('Anmelde-Passwort geändert');
+		} catch (e) {
+			pwFehler = (e as Error).message;
 		} finally {
 			laeuft = false;
 		}
@@ -57,6 +80,25 @@
 			</span>
 		</div>
 		<Tresor />
+		<button class="aufklapp" onclick={() => (pwOffen = !pwOffen)} aria-expanded={pwOffen}>
+			<Key size={18} /> Anmelde-Passwort ändern
+			<CaretDown size={14} style="margin-left:auto; transform: rotate({pwOffen ? 180 : 0}deg); transition: transform .2s" />
+		</button>
+		{#if pwOffen}
+			<form
+				transition:slide={{ duration: 180 }}
+				onsubmit={(e) => {
+					e.preventDefault();
+					if (neuOk) pwSpeichern();
+				}}
+			>
+				<p class="hilfe oben">Das Passwort zum Anmelden. Das Tagebuch-Passwort (Verschlüsselung) bleibt davon unberührt.</p>
+				<label class="feld"><span class="name">Neues Anmelde-Passwort</span><input type="password" autocomplete="new-password" bind:value={neuPw} minlength="6" /></label>
+				<label class="feld"><span class="name">Noch einmal</span><input type="password" autocomplete="new-password" bind:value={neuPw2} /></label>
+				{#if pwFehler}<p class="fehler">{pwFehler}</p>{/if}
+				<button class="knopf breit" type="submit" disabled={!neuOk || laeuft}>{laeuft ? 'Einen Moment …' : 'Passwort ändern'}</button>
+			</form>
+		{/if}
 		<div class="zeile">
 			<button class="knopf zweit" onclick={() => abgleich.jetzt()} disabled={abgleich.laeuft || !tresor.offen}>
 				<ArrowsClockwise size={18} /> Abgleichen
@@ -106,6 +148,13 @@
 	.txt span {
 		color: var(--text-2);
 		font-size: 14px;
+	}
+	.oben {
+		margin: 0 0 12px;
+	}
+	.breit {
+		width: 100%;
+		margin-bottom: 12px;
 	}
 	.fehler {
 		margin: -4px 0 12px;
