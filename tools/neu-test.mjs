@@ -173,11 +173,23 @@ ok(nachher.includes('über') && nachher !== vorher, `Route neu: „${vorher}“ 
 await foto('9-route-neu');
 
 // --- Zwischenziel im Formular ---
+// zweites Zwischenziel dazu (direkt in den Daten), dann im Formular umsortieren
+await p.evaluate(async () => {
+	const url = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/src/lib/db/daten.svelte.ts'));
+	const { daten } = await import(url);
+	const e = daten.eintraege.find((x) => x.titel?.startsWith('Odda → Geiranger'));
+	await daten.speichern('eintraege', { ...e, via: [...(e.via ?? []), { lat: 61.9, lng: 6.9, name: 'Zweiter Halt' }] });
+});
+await warte(400);
 await fahrt.locator('.aktionen').getByLabel('Mehr').click();
 await p.waitForTimeout(300);
 await p.getByRole('menuitem', { name: 'Details', exact: true }).click();
 await warte(500);
-ok((await p.locator('.via').count()) === 1, 'Formular zeigt das Zwischenziel');
+ok((await p.locator('.via').count()) === 2, 'Formular zeigt beide Zwischenziele');
+const ersterVia = (await p.locator('.via-txt b').first().innerText()).trim();
+await p.locator('.via').first().getByRole('button', { name: 'Zwischenziel später' }).click();
+await warte(200);
+ok((await p.locator('.via-txt b').nth(1).innerText()).trim() === ersterVia, 'Zwischenziel „später“ tauscht die Reihenfolge');
 await foto('10-via-formular');
 await p.getByRole('button', { name: 'Abbrechen' }).click();
 await warte(400);

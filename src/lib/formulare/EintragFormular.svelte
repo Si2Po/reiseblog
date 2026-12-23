@@ -22,6 +22,7 @@
 	import Trash from 'phosphor-svelte/lib/Trash';
 	import X from 'phosphor-svelte/lib/X';
 	import CaretDown from 'phosphor-svelte/lib/CaretDown';
+	import CaretUp from 'phosphor-svelte/lib/CaretUp';
 	import Minus from 'phosphor-svelte/lib/Minus';
 	import Plus from 'phosphor-svelte/lib/Plus';
 	import ArrowsDownUp from 'phosphor-svelte/lib/ArrowsDownUp';
@@ -100,6 +101,12 @@
 	let via = $state<Ort[]>([...(v.via ?? [])]);
 	let neuVia = $state<Ort | undefined>();
 	let viaOffen = $state(false);
+	/** Zwischenziel einen Platz früher (-1) oder später (+1) */
+	function viaSchieben(i: number, richtung: -1 | 1) {
+		const neu = [...via];
+		[neu[i], neu[i + richtung]] = [neu[i + richtung], neu[i]];
+		via = neu;
+	}
 	// Fahrzeit: 'berechnet' (aus der Route), 'eigen' (selbst eingetragen) oder 'keine' (bewusst leer)
 	type ZeitArt = 'berechnet' | 'eigen' | 'keine';
 	function zeitArtVon(fahrzeit: number | undefined): ZeitArt {
@@ -362,6 +369,13 @@
 						<div class="via">
 							<span class="via-nr zahl">{i + 1}</span>
 							<span class="via-txt"><b>{o.name ?? 'Punkt auf der Karte'}</b><span class="zahl">{koordText(o)}</span></span>
+							{#if via.length > 1}
+								<!-- Reihenfolge der Zwischenziele -->
+								<button type="button" class="rund" disabled={i === 0} onclick={() => viaSchieben(i, -1)} aria-label="Zwischenziel früher"><CaretUp size={14} /></button>
+								<button type="button" class="rund" disabled={i === via.length - 1} onclick={() => viaSchieben(i, 1)} aria-label="Zwischenziel später"
+									><CaretDown size={14} /></button
+								>
+							{/if}
 							<button type="button" class="rund" onclick={() => (via = via.filter((_, j) => j !== i))} aria-label="Zwischenziel entfernen"><X size={14} /></button>
 						</div>
 					{/each}
@@ -621,6 +635,9 @@
 	.via-txt span {
 		color: var(--text-2);
 		font-size: 12px;
+	}
+	.via .rund:disabled {
+		opacity: 0.3;
 	}
 	.via .rund {
 		width: 30px;
