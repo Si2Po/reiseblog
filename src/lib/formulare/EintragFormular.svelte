@@ -4,6 +4,8 @@
     Notizen mit Zeitpunkt (eine pro Erlebnis/Nacht)
   - Fahrt: von → nach, Straßenroute wird im Hintergrund berechnet
   - Ausflug: Ort und Text
+  - Stopp (gehört zu einer Fahrt): Ort, Uhrzeit, Kilometerstand, Getankt, Ausgaben; die Route der Fahrt führt hindurch
+  Eine Fahrt darf ohne Ziel gespeichert werden (offene Fahrt, wie nach „Fahrt starten“).
   Selten Gebrauchtes (Merkmale aus dem Katalog, Links, eigener Titel) ist unter „Mehr“.
   Liegt das Datum außerhalb der Reise, wird der Reisezeitraum automatisch erweitert.
 -->
@@ -37,8 +39,9 @@
 	import { ui } from '#lib/ui.svelte.ts';
 	import { heute, zahl, dauer, notizZeit } from '#lib/datum.ts';
 	import { vorschlagReise, reisenSortiert, plaetzeInDerNaehe, letzteUebernachtung, platzBewertung, eintraegeVon } from '#lib/auswertung.ts';
-	import { routeNachtragen, viaEinfuegen } from '#lib/geo/routen.ts';
-	import { offeneFahrt, naechteBis } from '#lib/unterwegs.ts';
+	import { routeNachtragen, routeErneuern, viaEinfuegen } from '#lib/geo/routen.ts';
+	import { offeneFahrt, naechteBis, eintragLoeschen } from '#lib/unterwegs.ts';
+	import MapPinSimple from 'phosphor-svelte/lib/MapPinSimple';
 	import { koordText } from '#lib/geo.ts';
 	import { aufraeumen, merkmaleFuer } from '#lib/merkmale.ts';
 	import { TYP_NAME, PLATZ_ART, type Eintrag, type Kosten, type Merkmale, type Notiz, type Ort, type PlatzArt, type Typ } from '#lib/db/typen.ts';
@@ -77,14 +80,19 @@
 	let notizen = $state<Notiz[]>([...(v.notizen ?? [])]);
 	let neueNotiz = $state('');
 	let mehr = $state(false);
-	const mehrMoeglich = $derived(typ === 'stay' || merkmaleFuer(typ).length > 0);
+	// Stopp: Fahrzeug-Merkmale (Kilometerstand, Getankt) stehen gleich sichtbar im Formular
+	const mehrMoeglich = $derived(typ === 'stay' || (typ !== 'stop' && merkmaleFuer(typ).length > 0));
+	// Stopp: zugehörige Fahrt und Uhrzeit (sichtbar, damit sich Stopps nachtragen lassen)
+	const fahrtId = v.fahrt;
+	const zugFahrt = $derived(daten.eintrag(fahrtId));
+	let uhrzeit = $state(v.zeit?.slice(0, 5) ?? (v.typ === 'stop' && (v.datum ?? heute()) === heute() ? format(new Date(), 'HH:mm') : ''));
 	const eintragFotos = $derived(alt ? daten.fotos.filter((f) => f.eintrag === alt.id).sort((a, b) => a.aufgenommen.localeCompare(b.aufgenommen)) : []);
 
 	// „Ausgabe hinzufügen“ aus der Zeitleiste: leere Zeile anlegen, hinscrollen, Betrag fokussieren
 	// (einmalig beim Öffnen – untrack: Startwerte, keine Abhängigkeit)
 	untrack(() => {
 		if (!kostenNeu) return;
-		const vorschlag = { drive: 'tanken', outing: 'eintritt', stay: 'einkauf' } as const;
+		const vorschlag = { drive: 'tanken', stop: 'tanken', outing: 'eintritt', stay: 'einkauf' } as const;
 		kosten.push({ id: neueId(), art: vorschlag[typ], betrag: null as unknown as number, waehrung: kosten.at(-1)?.waehrung ?? waehrung });
 		setTimeout(() => {
 			const feld = document.querySelector<HTMLInputElement>('.kosten-zeile:last-of-type input');
@@ -154,12 +162,13 @@
 			? platzName || ort?.name || ''
 			: typ === 'drive'
 				? von || nach
-					? `${von?.name ?? 'Start'} → ${nach?.name ?? 'Ziel'}`
+					? `${von?.name ?? 'Start'} → ${nach?.name ?? '…'}`
 					: ''
 				: ort?.name ?? ''
 	);
 
-	const ok = $derived(!!reise && !!datum && (typ !== 'drive' || (!!von && !!nach) || !!titel.trim()));
+	// Fahrt: Start genügt (offene Fahrt, das Ziel kommt später)
+	const ok = $derived(!!reise && !!datum && (typ !== 'drive' || !!von || !!titel.trim()));
 	const zu = () => (ui.dialog = null);
 
 	function platzWaehlen(pid: string | undefined) {
@@ -197,7 +206,17 @@
 		const laufend = offen;
 		// heutige Einträge bekommen die Uhrzeit, damit die Reihenfolge am Tag stimmt
 		// (bei geändertem Datum gilt die alte Uhrzeit nicht mehr)
-		const zeit = alt && alt.datum === datum ? alt.zeit : datum === heute() ? format(new Date(), 'HH:mm:ss') : undefined;
+		// Stopp: Uhrzeit aus dem Feld; unverändert → genaue Zeit (mit Sekunden) behalten, sonst rutscht er evtl. vor die Fahrt
+		const zeit =
+			typ === 'stop' && uhrzeit
+				? uhrzeit === alt?.zeit?.slice(0, 5)
+					? alt.zeit
+					: `${uhrzeit}:00`
+				: alt && alt.datum === datum
+					? alt.zeit
+					: datum === heute()
+						? format(new Date(), 'HH:mm:ss')
+						: undefined;
 		let platz: string | undefined;
 		if (typ === 'stay') {
 			const p = daten.platz(platzId);
@@ -238,11 +257,14 @@
 			neu = gleich
 				? { ...gemeinsam, text: text.trim() || undefined, von, nach, via: zw, route: alt!.route, km: alt!.km, minuten: alt!.minuten, routeOk: alt!.routeOk, fahrzeit: fahrzeitWert() }
 				: { ...gemeinsam, text: text.trim() || undefined, von, nach, via: zw, routeOk: von && nach ? false : undefined, fahrzeit: fahrzeitWert() };
-		} else neu = { ...gemeinsam, text: text.trim() || undefined, ort };
+		} else if (typ === 'stop') neu = { ...gemeinsam, text: text.trim() || undefined, ort, fahrt: fahrtId };
+		else neu = { ...gemeinsam, text: text.trim() || undefined, ort };
 		if (alt) neu.id = alt.id;
 
 		const e = await daten.speichern('eintraege', neu);
 		if (e.typ === 'drive' && e.routeOk === false) routeNachtragen(e.id);
+		// Stopp neu oder woanders: Route der Fahrt führt jetzt (anders) hindurch
+		if (e.typ === 'stop' && (!alt || JSON.stringify(alt.ort) !== JSON.stringify(e.ort) || alt.zeit !== e.zeit)) routeErneuern(e.fahrt);
 		// Eintrag in eine andere Reise verschoben: seine Fotos gehen mit (sonst zählen sie noch zur alten Reise)
 		if (alt && alt.reise !== e.reise) {
 			for (const f of daten.fotos.filter((x) => x.eintrag === e.id)) await daten.speichern('fotos', { ...f, reise: e.reise });
@@ -298,15 +320,17 @@
 
 	async function loeschen() {
 		if (!alt) return;
-		const zurueck = await daten.loeschen('eintraege', alt.id);
+		const zurueck = await eintragLoeschen(alt);
 		zu();
 		ui.zeige(`„${alt.titel}“ gelöscht`, zurueck);
 	}
 
+	// „Stopp“ nur, wenn der Eintrag schon einer ist bzw. zu einer Fahrt angelegt wird
 	const TYPEN: { t: Typ; icon: typeof Tent }[] = [
 		{ t: 'stay', icon: Tent },
 		{ t: 'drive', icon: Van },
-		{ t: 'outing', icon: Footprints }
+		{ t: 'outing', icon: Footprints },
+		...(v.typ === 'stop' ? [{ t: 'stop' as Typ, icon: MapPinSimple }] : [])
 	];
 </script>
 
@@ -429,6 +453,7 @@
 				{/if}
 			</div>
 		{:else}
+			{#if typ === 'stop' && zugFahrt}<p class="info">Stopp auf der Fahrt „{zugFahrt.titel}“</p>{/if}
 			<OrtFeld bind:ort name={typ === 'stay' ? 'Wo übernachtet ihr?' : 'Wo?'} onwahl={ortGewaehlt} />
 		{/if}
 
@@ -452,12 +477,15 @@
 		{:else}
 			<label class="feld">
 				<span class="name">Titel</span>
-				<input bind:value={titel} placeholder={autoTitel || (typ === 'outing' ? 'z. B. Wanderung, Stadtbummel, Weinfest' : 'z. B. Über den Pass')} maxlength="100" />
+				<input bind:value={titel} placeholder={autoTitel || (typ === 'outing' ? 'z. B. Wanderung, Stadtbummel, Weinfest' : typ === 'stop' ? 'z. B. Rast, Tanken, Aussicht' : 'z. B. Über den Pass')} maxlength="100" />
 			</label>
 		{/if}
 
 		<div class="feldreihe">
 			<label class="feld"><span class="name">{typ === 'stay' ? 'Erste Nacht' : 'Datum'}</span><input type="date" bind:value={datum} required /></label>
+			{#if typ === 'stop'}
+				<label class="feld klein"><span class="name">Uhrzeit</span><input type="time" bind:value={uhrzeit} /></label>
+			{/if}
 			{#if typ === 'stay'}
 				<div class="feld">
 					<span class="name">Nächte</span>
@@ -513,6 +541,8 @@
 				<textarea bind:value={text} placeholder="Was habt ihr erlebt?"></textarea>
 			</label>
 		{/if}
+
+		{#if typ === 'stop'}<MerkmalFelder bezug="stop" bind:werte={merkmale} />{/if}
 
 		<KostenFeld bind:kosten {waehrung} {typ} />
 

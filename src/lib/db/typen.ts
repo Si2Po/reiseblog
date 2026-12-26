@@ -1,6 +1,7 @@
 /*
   Datenmodell – bewusst nur wenige Sorten von Objekten:
-    Reise · Eintrag (Art: Übernachtung, Fahrt, Ausflug) · Platz · Foto · Ziel
+    Reise · Eintrag (Art: Übernachtung, Fahrt, Ausflug, Stopp) · Platz · Foto · Ziel
+  Ein Stopp (Pause, Tanken, Aussichtspunkt …) gehört über `fahrt` zu einer Fahrt; die Route führt durch ihn.
   Ausgaben (`kosten`) und Tageswetter (`wetter`) hängen am Eintrag.
   Zusätzliche, auswertbare Eigenschaften stehen NICHT als eigene Felder im Code, sondern als
   `merkmale` (Schlüssel → Wert). Welche Merkmale es gibt, beschreibt der Katalog in src/lib/merkmale.ts.
@@ -61,14 +62,14 @@ export interface Reise extends Basis {
 	planRoute?: { route: LngLat[]; km: number; minuten: number; schluessel: string };
 }
 
-export type Typ = 'stay' | 'drive' | 'outing';
+export type Typ = 'stay' | 'drive' | 'outing' | 'stop';
 
 export interface Eintrag extends Basis {
 	reise: string;
 	typ: Typ;
 	titel: string;
 	datum: string;
-	/** Uhrzeit HH:MM:SS (nur für die Reihenfolge am Tag, wird nicht angezeigt) */
+	/** Uhrzeit HH:MM:SS (für die Reihenfolge am Tag; angezeigt nur bei Stopps) */
 	zeit?: string;
 	ort?: Ort;
 	/** Freitext (Ausflug, Fahrt) */
@@ -101,6 +102,10 @@ export interface Eintrag extends Basis {
 	fahrzeit?: number;
 	/** false = gerade Linie, Straßenroute noch nicht berechnet */
 	routeOk?: boolean;
+
+	// Stopp
+	/** ID der Fahrt, zu der der Stopp gehört */
+	fahrt?: string;
 }
 
 export type KostenArt = 'tanken' | 'maut' | 'faehre' | 'eintritt' | 'essen' | 'einkauf' | 'sonstig';
@@ -180,7 +185,8 @@ export type TabellenName = keyof Tabellen;
 export const TYP_NAME: Record<Typ, string> = {
 	stay: 'Übernachtung',
 	drive: 'Fahrt',
-	outing: 'Ausflug'
+	outing: 'Ausflug',
+	stop: 'Stopp'
 };
 
 export const KOSTEN_ART: Record<KostenArt, string> = {

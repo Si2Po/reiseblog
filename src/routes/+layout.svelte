@@ -39,7 +39,9 @@
 	import { daten } from '#lib/db/daten.svelte.ts';
 	import { thema } from '#lib/thema.svelte.ts';
 	import { KARTE_DUNKEL, KARTE_HELL, halo, reiseFarbe } from '#lib/farben.ts';
-	import { offeneRoutenNachtragen, ortsnamenNachtragen } from '#lib/geo/routen.ts';
+	import { offeneRoutenNachtragen, ortsnamenNachtragen, fahrtPunkte } from '#lib/geo/routen.ts';
+	import { laufendeFahrt, stoppHier } from '#lib/unterwegs.ts';
+	import MapPinSimple from 'phosphor-svelte/lib/MapPinSimple';
 	import { fotosHinzufuegen, fotoOrteNachtragen } from '#lib/fotos/import.ts';
 
 	let { children }: LayoutProps = $props();
@@ -99,14 +101,14 @@
 	const linien = $derived<GeoJSON.FeatureCollection>({
 		type: 'FeatureCollection',
 		features: [...planLinie, ...daten.eintraege
-			.filter((e) => e.typ === 'drive' && (e.route?.length || (e.von && e.nach)))
-			.map((e) => ({
+			.filter((e) => e.typ === 'drive')
+			// ohne Straßenroute gerade Linien durch Start, Stopps und Ziel (offene Fahrt: bis zum letzten Stopp)
+			.map((e) => ({ e, punkte: e.route?.length ? e.route : fahrtPunkte(e).map((o): [number, number] => [o.lng, o.lat]) }))
+			.filter((x) => x.punkte.length > 1)
+			.map(({ e, punkte }) => ({
 				type: 'Feature',
 				properties: { id: e.id, reise: e.reise, farbe: farbeVon(e.reise), gerade: !e.route?.length },
-				geometry: {
-					type: 'LineString',
-					coordinates: e.route?.length ? e.route : [[e.von!.lng, e.von!.lat], [e.nach!.lng, e.nach!.lat]]
-				}
+				geometry: { type: 'LineString', coordinates: punkte }
 			}) as GeoJSON.Feature)
 		]
 	});
@@ -120,6 +122,8 @@
 				geometry: { type: 'Point', coordinates: [e.ort!.lng, e.ort!.lat] }
 			}))
 	});
+	/** laufende Fahrt (Fahrt-Modus) */
+	const fahrt = $derived(daten.geladen ? laufendeFahrt() : undefined);
 	const kartenFotos = $derived(daten.fotos.filter((f) => f.ort).map((f) => ({ id: f.id, lat: f.ort!.lat, lng: f.ort!.lng, url: f.vorschau })));
 
 	// Je nach Seite: Plätze (nach Bewertung), Ziele der Merkliste oder geplante Ziele einer Reise
@@ -242,16 +246,16 @@
 			</div>
 		</div>
 	{:else if !dialogOffen && !ui.pin && (ui.breit || ui.hoehe !== 'voll')}
-		<button
-			class="hier"
-			class:breit={ui.breit}
-			style:bottom={ui.breit ? undefined : `${ui.sichtbar + 14}px`}
-			onclick={() => (ui.dialog = { art: 'hier' })}
-			transition:fade={{ duration: 150 }}
-		>
-			<Plus size={20} weight="bold" />
-			{ui.breit ? 'Eintragen' : 'Hier eintragen'}
-		</button>
+		<div class="hier-reihe" class:breit={ui.breit} style:bottom={ui.breit ? undefined : `${ui.sichtbar + 14}px`} transition:fade={{ duration: 150 }}>
+			<!-- Fahrt-Modus: solange eine Fahrt läuft, ein Tipp = Stopp an der aktuellen Stelle -->
+			{#if fahrt}
+				<button class="hier stopp" onclick={() => stoppHier(fahrt)}><MapPinSimple size={20} weight="fill" /> Stopp hier</button>
+			{/if}
+			<button class="hier" onclick={() => (ui.dialog = { art: 'hier' })}>
+				<Plus size={20} weight="bold" />
+				{ui.breit || fahrt ? 'Eintragen' : 'Hier eintragen'}
+			</button>
+		</div>
 	{/if}
 
 	{#if ui.dialog?.art === 'reise'}
@@ -337,10 +341,23 @@
 		scrollbar-gutter: stable;
 		padding: 14px 0 40px;
 	}
-	.hier {
+	.hier-reihe {
 		position: absolute;
 		z-index: 19;
 		right: 14px;
+		display: flex;
+		gap: 8px;
+		transition: bottom 0.42s var(--sanft);
+	}
+	.hier-reihe.breit {
+		right: 24px;
+		bottom: 28px;
+	}
+	.hier.stopp {
+		background: var(--signal);
+		color: var(--signal-text);
+	}
+	.hier {
 		display: flex;
 		align-items: center;
 		gap: 8px;
@@ -353,11 +370,6 @@
 		font-weight: 620;
 		font-size: 16px;
 		box-shadow: var(--knopf-schatten);
-		transition: bottom 0.42s var(--sanft);
-	}
-	.hier.breit {
-		right: 24px;
-		bottom: 28px;
 	}
 	.hier:active {
 		transform: scale(0.97);

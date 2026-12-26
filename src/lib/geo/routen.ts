@@ -2,6 +2,7 @@
 import { daten } from '#lib/db/daten.svelte.ts';
 import { routeBerechnen, ortsname } from './dienste.ts';
 import { abstand } from '#lib/geo.ts';
+import { stoppsVon } from '#lib/auswertung.ts';
 import { TYP_NAME, type Eintrag, type Ort } from '#lib/db/typen.ts';
 
 const laeuft = new Set<string>();
@@ -11,7 +12,7 @@ export async function routeNachtragen(id: string): Promise<boolean> {
 	if (!e || e.typ !== 'drive' || !e.von || !e.nach || laeuft.has(id)) return false;
 	laeuft.add(id);
 	try {
-		const r = await routeBerechnen([e.von, ...(e.via ?? []), e.nach]);
+		const r = await routeBerechnen(fahrtPunkte(e));
 		const aktuell = daten.eintrag(id);
 		if (aktuell) await daten.speichern('eintraege', { ...aktuell, ...r, routeOk: true });
 		return true;
@@ -39,6 +40,27 @@ export function viaEinfuegen<T extends { lat: number; lng: number }>(von: T, via
 	const liste = [...via];
 	liste.splice(beste, 0, neu);
 	return liste;
+}
+
+/**
+ * Alle Punkte einer Fahrt: Start, Stopps in zeitlicher Reihenfolge, Ziel.
+ * Zwischenziele („über …“) kommen an die Stelle mit dem kleinsten Umweg.
+ * Offene Fahrt (noch ohne Ziel): Start und die Stopps bis jetzt.
+ */
+export function fahrtPunkte(e: Eintrag, stopps = stoppsVon(e.id)): Ort[] {
+	const halt = stopps.map((s) => s.ort).filter((o): o is Ort => !!o);
+	if (!e.von) return halt;
+	if (!e.nach) return [e.von, ...halt, ...(e.via ?? [])];
+	const zwischen = (e.via ?? []).reduce((l, v) => viaEinfuegen(e.von!, l, e.nach!, v), halt);
+	return [e.von, ...zwischen, e.nach];
+}
+
+/** Route einer Fahrt neu berechnen lassen (z. B. weil ein Stopp dazukam oder wegfiel) */
+export async function routeErneuern(fahrt: string | undefined) {
+	const e = daten.eintrag(fahrt);
+	if (!e || e.typ !== 'drive' || !e.von || !e.nach) return;
+	await daten.speichern('eintraege', { ...e, routeOk: false });
+	return routeNachtragen(e.id);
 }
 
 /** Fahrt über einen weiteren Punkt führen und die Route neu berechnen */

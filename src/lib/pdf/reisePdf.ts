@@ -19,6 +19,8 @@ import { wetterArt, tagesWetter } from '#lib/wetter.ts';
 import { reiseFarbe } from '#lib/farben.ts';
 import { vollbild } from '#lib/fotos/bild.ts';
 import { kartenBild, KARTE_QUELLE } from './karte.ts';
+import { fahrtPunkte } from '#lib/geo/routen.ts';
+import { merkmal, wertText } from '#lib/merkmale.ts';
 import { type Eintrag, type Foto, type LngLat, type Notiz, type Reise } from '#lib/db/typen.ts';
 
 export interface PdfWahl {
@@ -41,7 +43,7 @@ const LINIE = '#d6d9d1';
 const PAPIER = '#f3f4f0';
 const PT = 0.3528; // 1 pt in mm
 
-const TYP_NAME = { stay: 'Übernachtung', drive: 'Fahrt', outing: 'Ausflug' } as const;
+const TYP_NAME = { stay: 'Übernachtung', drive: 'Fahrt', outing: 'Ausflug', stop: 'Stopp' } as const;
 
 /*
   Schrift: Instrument Sans wie in der App (static/fonts, OFL), als TTF eingebettet. Gelingt das Laden
@@ -114,7 +116,7 @@ function skizzeDaten(reise: string) {
 	for (const e of eintraegeVon(reise)) {
 		if (e.typ === 'drive') {
 			if (e.route?.length) linien.push(e.route);
-			else if (e.von && e.nach) linien.push([[e.von.lng, e.von.lat], ...(e.via ?? []).map((o): LngLat => [o.lng, o.lat]), [e.nach.lng, e.nach.lat]]);
+			else if (e.von && e.nach) linien.push(fahrtPunkte(e).map((o): LngLat => [o.lng, o.lat]));
 		} else if (e.ort) (e.typ === 'stay' ? naechtePunkte : ausfluege).push([e.ort.lng, e.ort.lat]);
 	}
 	return { linien, naechtePunkte, ausfluege };
@@ -341,6 +343,9 @@ export async function reisePdf(r: Reise, wahl: PdfWahl, fortschritt?: (n: number
 			const zeit = fahrMinuten(e);
 			if (zeit) teile.push(dauer(zeit));
 			if (e.via?.length) teile.push('über ' + e.via.map((o) => o.name ?? 'Zwischenziel').join(', '));
+		} else if (e.typ === 'stop') {
+			if (e.zeit) teile.push(`${e.zeit.slice(0, 5)} Uhr`);
+			for (const k of ['kmstand', 'liter']) if (e.merkmale?.[k] !== undefined) teile.push(wertText(merkmal(k)!, e.merkmale[k]));
 		} else if (e.typ === 'stay') {
 			const n = e.naechte ?? 1;
 			teile.push(`${n} ${n === 1 ? 'Nacht' : 'Nächte'}`);
@@ -351,11 +356,11 @@ export async function reisePdf(r: Reise, wahl: PdfWahl, fortschritt?: (n: number
 		if (e.ort?.land && e.typ !== 'drive') teile.push(e.ort.land);
 		return [...teile, ...ausgaben(e)].join(' · ');
 	};
-	const markierung = (art: 'stay' | 'drive' | 'outing' | 'nacht', y: number) => {
+	const markierung = (art: Eintrag['typ'] | 'nacht', y: number) => {
 		doc.setDrawColor(farbe);
 		doc.setFillColor(art === 'stay' ? farbe : '#ffffff');
 		doc.setLineWidth(0.5);
-		doc.circle(RAND + 2.5, y, art === 'nacht' ? 1.1 : 1.7, art === 'stay' ? 'F' : 'D');
+		doc.circle(RAND + 2.5, y, art === 'nacht' || art === 'stop' ? 1.1 : 1.7, art === 'stay' ? 'F' : 'D');
 	};
 	const eintrag = async (e: Eintrag) => {
 		b.platz(14);

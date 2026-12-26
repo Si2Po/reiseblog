@@ -15,7 +15,13 @@
 	import { slide } from 'svelte/transition';
 	import Tent from 'phosphor-svelte/lib/Tent';
 	import Van from 'phosphor-svelte/lib/Van';
-	import Footprints from 'phosphor-svelte/lib/Footprints';
+	import { TYP_SYMBOL } from '#lib/ui/typSymbol.ts';
+	import ArrowsDownUp from 'phosphor-svelte/lib/ArrowsDownUp';
+	import FlagCheckered from 'phosphor-svelte/lib/FlagCheckered';
+	import MapPinSimple from 'phosphor-svelte/lib/MapPinSimple';
+	import { tick } from 'svelte';
+	import { verschiebbar, kannSchieben, eintragSchieben } from '#lib/reihenfolge.ts';
+	import { routeErneuern } from '#lib/geo/routen.ts';
 	import Moon from 'phosphor-svelte/lib/Moon';
 	import X from 'phosphor-svelte/lib/X';
 	import Camera from 'phosphor-svelte/lib/Camera';
@@ -40,10 +46,11 @@
 	import { ui, type Aktion } from '#lib/ui.svelte.ts';
 	import { thema } from '#lib/thema.svelte.ts';
 	import { reiseFarbe } from '#lib/farben.ts';
-	import { fahrMinuten, naechte, km, plaetzeAnzahl, fotosVon, fotosVonEintrag, tage, reiseEnde, weitereFotos, nachtNotizen } from '#lib/auswertung.ts';
+	import { fahrMinuten, naechte, km, plaetzeAnzahl, fotosVon, fotosVonEintrag, tage, reiseEnde, weitereFotos, nachtNotizen, stoppsVon } from '#lib/auswertung.ts';
+	import { merkmal, wertText } from '#lib/merkmale.ts';
 	import { zeitraum, tagLang, monatJahr, reiseTag, dauer, zahl, preisText, notizZeit, heute, wort } from '#lib/datum.ts';
 	import { fotosWaehlen } from '#lib/fotos/import.ts';
-	import { aktuelleUebernachtung, weiterfahren, zieleInDerNaehe, entfernungText } from '#lib/unterwegs.ts';
+	import { aktuelleUebernachtung, weiterfahren, zieleInDerNaehe, entfernungText, eintragLoeschen, stoppHier, fahrtHierBeenden } from '#lib/unterwegs.ts';
 	import { laufendeReise } from '#lib/auswertung.ts';
 	import { wetterNachtragen, tagesWetter, wetterArt } from '#lib/wetter.ts';
 	import { reiseKosten, summe, wechselkurse, nurEuro, kostenName, type Betraege } from '#lib/kosten.svelte.ts';
@@ -138,7 +145,7 @@
 			.join(' + ');
 	const ausgabenText = (e: Eintrag) => (e.kosten ?? []).map((k) => `${kostenName(k)} ${preisText(k.betrag, k.waehrung)}`).join(' · ');
 
-	const SYMBOL = { stay: Tent, drive: Van, outing: Footprints };
+	const SYMBOL = TYP_SYMBOL;
 
 	function getippt(e: Eintrag, schluessel = e.id) {
 		offen = offen === schluessel ? null : schluessel;
@@ -153,15 +160,23 @@
 	}
 
 	async function loeschen(e: Eintrag) {
-		const zurueck = await daten.loeschen('eintraege', e.id);
-		ui.zeige(`„${e.titel}“ gelöscht`, zurueck);
+		const n = e.typ === 'drive' ? stoppsVon(e.id).length : 0;
+		const zurueck = await eintragLoeschen(e);
+		ui.zeige(`„${e.titel}“ gelöscht${n ? ` (mit ${n} ${wort(n, 'Stopp', 'Stopps')})` : ''}`, zurueck);
 	}
 
 	/** Kurze Zeile unter dem Titel, z. B. „265 km · 4 h 22 min“ oder „2 Nächte · 390 NOK“ */
 	function metaText(e: Eintrag): string {
-		if (e.typ === 'drive' && e.von && !e.nach) return 'unterwegs …';
+		const stopps = e.typ === 'drive' ? stoppsVon(e.id).length : 0;
+		const stoppText = stopps ? `${stopps} ${wort(stopps, 'Stopp', 'Stopps')}` : '';
+		if (e.typ === 'drive' && e.von && !e.nach) return ['unterwegs …', stoppText].filter(Boolean).join(' · ');
+		if (e.typ === 'stop') {
+			const werte = ['kmstand', 'liter'].map((k) => (e.merkmale?.[k] !== undefined ? wertText(merkmal(k)!, e.merkmale[k]) : ''));
+			const ortName = e.ort?.name && e.ort.name !== e.titel ? e.ort.name : '';
+			return [e.zeit?.slice(0, 5), ortName, ...werte, ausgabenText(e)].filter(Boolean).join(' · ') || 'Stopp';
+		}
 		if (e.typ === 'drive') {
-			const teile = [e.km ? `${zahl(e.km)} km` : '', fahrMinuten(e) ? dauer(fahrMinuten(e)!) : ''].filter(Boolean);
+			const teile = [e.km ? `${zahl(e.km)} km` : '', fahrMinuten(e) ? dauer(fahrMinuten(e)!) : '', stoppText].filter(Boolean);
 			if (e.via?.length) teile.push('über ' + e.via.map((o) => o.name ?? 'Zwischenziel').join(', '));
 			if (!teile.length && !e.kosten?.length) return e.routeOk === false ? 'Route wird berechnet …' : 'Fahrt';
 			return [...teile, ausgabenText(e)].filter(Boolean).join(' · ');
@@ -228,6 +243,31 @@
 		return { titel: z.name, punkte };
 	}
 
+	/** Offene Fahrt (unterwegs, noch ohne Ziel) */
+	const offeneFahrt = (e: Eintrag) => e.typ === 'drive' && !!e.von && !e.nach;
+
+	// --- Verschieben: Pfeile am Eintrag, bis „Fertig“ ---
+	let schiebt = $state<string | null>(null);
+	/** Fahrten, deren Stopps umgestellt wurden – Route einmal am Ende neu berechnen statt bei jedem Pfeil */
+	const umgestellt = new Set<string>();
+	function schiebenAn(e: Eintrag) {
+		schiebenEnde();
+		schiebt = e.id;
+		offen = null;
+	}
+	function schiebenEnde() {
+		for (const f of umgestellt) routeErneuern(f);
+		umgestellt.clear();
+		schiebt = null;
+	}
+	async function schieben(e: Eintrag, richtung: -1 | 1) {
+		if (e.typ === 'stop' && e.fahrt) umgestellt.add(e.fahrt);
+		const neuerTag = await eintragSchieben(e, richtung);
+		await tick();
+		document.getElementById('e-' + e.id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+		if (neuerTag) ui.zeige(`Jetzt am ${tagLang(neuerTag)}`);
+	}
+
 	const bearbeiten = (e: Eintrag) => (ui.dialog = { art: 'eintrag', id: e.id });
 
 	/** Was sich zu einem Eintrag hinzufügen lässt (Wischen nach rechts, „…“) */
@@ -244,7 +284,14 @@
 	function menue(e: Eintrag, datum: string, x?: number, y?: number) {
 		const punkte: Aktion[] = [];
 		if (e.typ === 'stay' && aktuelleUebernachtung()?.id === e.id) punkte.push({ text: 'Weiterfahren', icon: Van, los: () => losfahren(e) });
+		if (offeneFahrt(e)) {
+			punkte.push({ text: 'Stopp hier', icon: MapPinSimple, los: () => stoppHier(e) });
+			punkte.push({ text: 'Fahrt hier beenden', icon: FlagCheckered, los: () => fahrtHierBeenden(e) });
+		}
 		punkte.push(...hinzuPunkte(e, datum));
+		if (e.typ === 'drive')
+			punkte.push({ text: 'Stopp nachtragen', icon: MapPinSimple, los: () => (ui.dialog = { art: 'eintrag', vorlage: { reise: e.reise, typ: 'stop', fahrt: e.id, datum: e.datum } }) });
+		if (verschiebbar(e) && datum === e.datum) punkte.push({ text: 'Verschieben', icon: ArrowsDownUp, los: () => schiebenAn(e) });
 		if (e.platz) punkte.push({ text: 'Platz ansehen', icon: Tent, los: () => goto(`#/platz/${e.platz}`) });
 		punkte.push({ text: e.typ === 'stay' && datum !== e.datum ? 'Details zur Übernachtung' : 'Details', icon: PencilSimple, los: () => bearbeiten(e) });
 		if (datum === e.datum) punkte.push({ text: 'Löschen', icon: Trash, gefahr: true, los: () => loeschen(e) });
@@ -463,7 +510,21 @@
 								</button>
 								{#if e.typ === 'stay'}{@render notizen(e, e.datum)}{/if}
 								{#if ef.length}<div class="beim-eintrag">{@render fotoreihe(ef)}</div>{/if}
-								{#if offen === e.id}{@render leiste(e, e.datum)}{/if}
+								{#if schiebt === e.id}
+									<div class="schiebeleiste" transition:slide={{ duration: 180 }}>
+										<span>Verschieben</span>
+										<button class="pfeil" disabled={!kannSchieben(e, -1)} onclick={() => schieben(e, -1)} aria-label="Früher"><CaretUp size={20} /></button>
+										<button class="pfeil" disabled={!kannSchieben(e, 1)} onclick={() => schieben(e, 1)} aria-label="Später"><CaretDown size={20} /></button>
+										<button class="fertig" onclick={schiebenEnde}>Fertig</button>
+									</div>
+								{:else if offeneFahrt(e)}
+									<!-- Fahrt-Modus: immer sichtbar, solange die Fahrt läuft -->
+									<div class="fahrtleiste">
+										<button class="stopp" onclick={() => stoppHier(e)}><MapPinSimple size={18} weight="fill" /> Stopp hier</button>
+										<button class="ende" onclick={() => fahrtHierBeenden(e)}><FlagCheckered size={18} /> Fahrt beenden</button>
+									</div>
+								{/if}
+								{#if offen === e.id && schiebt !== e.id}{@render leiste(e, e.datum)}{/if}
 							</Wischzeile>
 						</div>
 					{/each}
@@ -634,6 +695,60 @@
 		color: var(--text-2);
 		font-size: 13px;
 		font-weight: 400;
+	}
+	/* Stopps hängen eingerückt unter ihrer Fahrt */
+	.ein.typ-stop {
+		margin-left: 22px;
+	}
+	.ein.typ-stop .sym {
+		transform: scale(0.85);
+	}
+	.schiebeleiste,
+	.fahrtleiste {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 4px 0 10px 50px;
+	}
+	.schiebeleiste span {
+		flex: 1;
+		color: var(--text-2);
+		font-size: 14px;
+	}
+	.schiebeleiste .pfeil {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		border: 1px solid var(--linie);
+		border-radius: 50%;
+		background: var(--flaeche);
+		color: var(--text);
+	}
+	.schiebeleiste .pfeil:disabled {
+		opacity: 0.35;
+	}
+	.schiebeleiste .fertig,
+	.fahrtleiste button {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 44px;
+		padding: 0 14px;
+		border: 0;
+		border-radius: var(--radius);
+		background: var(--text);
+		color: var(--flaeche);
+		font-weight: 620;
+		font-size: 15px;
+	}
+	.fahrtleiste .stopp {
+		background: var(--signal);
+		color: var(--signal-text);
+	}
+	.fahrtleiste .ende {
+		background: var(--flaeche-2);
+		color: var(--text);
 	}
 	.zeitleiste {
 		list-style: none;

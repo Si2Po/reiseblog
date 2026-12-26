@@ -26,8 +26,8 @@ import SwimmingPool from 'phosphor-svelte/lib/SwimmingPool';
 import Sun from 'phosphor-svelte/lib/Sun';
 import type { Merkmale, Wert } from '#lib/db/typen.ts';
 
-export type Bezug = 'platz' | 'stay' | 'drive' | 'outing';
-export type Gruppe = 'ausstattung' | 'umgebung' | 'kosten' | 'eindruck';
+export type Bezug = 'platz' | 'stay' | 'drive' | 'outing' | 'stop';
+export type Gruppe = 'ausstattung' | 'umgebung' | 'kosten' | 'eindruck' | 'fahrzeug';
 
 export interface Merkmal {
 	key: string;
@@ -46,7 +46,8 @@ export const GRUPPEN: Record<Gruppe, string> = {
 	ausstattung: 'Ausstattung',
 	umgebung: 'Lage und Umgebung',
 	kosten: 'Kosten',
-	eindruck: 'Eindruck'
+	eindruck: 'Eindruck',
+	fahrzeug: 'Fahrzeug'
 };
 
 export const MERKMALE: Merkmal[] = [
@@ -101,7 +102,11 @@ export const MERKMALE: Merkmal[] = [
 
 	// --- Eindruck der Übernachtung ---
 	{ key: 'ruhe', name: 'Ruhe', art: 'sterne', gilt: ['stay'], gruppe: 'eindruck', hilfe: 'Wie ruhig war die Nacht?' },
-	{ key: 'sauberkeit', name: 'Sauberkeit', art: 'sterne', gilt: ['stay'], gruppe: 'eindruck' }
+	{ key: 'sauberkeit', name: 'Sauberkeit', art: 'sterne', gilt: ['stay'], gruppe: 'eindruck' },
+
+	// --- Fahrzeug (beim Stopp: Tachostand, Tanken) ---
+	{ key: 'kmstand', name: 'Kilometerstand', art: 'zahl', einheit: 'km', gilt: ['stop'], gruppe: 'fahrzeug' },
+	{ key: 'liter', name: 'Getankt', art: 'zahl', einheit: 'Liter', gilt: ['stop'], gruppe: 'fahrzeug' }
 ];
 
 export const merkmal = (key: string) => MERKMALE.find((m) => m.key === key);

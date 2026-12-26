@@ -16,6 +16,7 @@ import { abstand, standort } from '#lib/geo.ts';
 import { plusTage } from '#lib/datum.ts';
 import type { Eintrag, Foto, Ort } from '#lib/db/typen.ts';
 import { neueId } from '#lib/db/id.ts';
+import { fahrtPunkte } from '#lib/geo/routen.ts';
 
 const GROSS = 1600;
 const KLEIN = 320;
@@ -148,17 +149,17 @@ async function einFoto(datei: File, ziel: Ziel): Promise<Foto> {
 }
 
 /**
- * Ausflug, zu dem ein Foto passt: am selben Tag, höchstens 15 km entfernt und näher am Ausflug
- * als an der Übernachtung (Fotos am Stellplatz bleiben beim Tag).
+ * Ausflug (oder Stopp), zu dem ein Foto passt: am selben Tag, höchstens 15 km (Stopp: 1 km) entfernt und näher
+ * daran als an der Übernachtung (Fotos am Stellplatz bleiben beim Tag).
  */
 export function ausflugBeiFoto(reise: string, tag: string, ort: Ort): Eintrag | undefined {
 	const liste = eintraegeVon(reise);
 	let bester: Eintrag | undefined;
 	let weite = 15000;
 	for (const e of liste) {
-		if (e.typ !== 'outing' || e.datum !== tag || !e.ort) continue;
+		if ((e.typ !== 'outing' && e.typ !== 'stop') || e.datum !== tag || !e.ort) continue;
 		const m = abstand(ort, e.ort);
-		if (m < weite) [bester, weite] = [e, m];
+		if (m < weite && (e.typ === 'outing' || m <= 1000)) [bester, weite] = [e, m];
 	}
 	if (!bester) return undefined;
 	// Übernachtungen rund um diesen Tag (Nacht davor und Nacht danach)
@@ -190,7 +191,7 @@ export function ortOhneGps(eintrag: Eintrag | undefined, reise: string | undefin
 function eintragOrt(e: Eintrag): Ort | undefined {
 	if (e.ort) return e.ort;
 	if (e.typ !== 'drive') return undefined;
-	const linie = e.route?.length ? e.route : [e.von, ...(e.via ?? []), e.nach].filter((x): x is Ort => !!x).map((x): [number, number] => [x.lng, x.lat]);
+	const linie = e.route?.length ? e.route : fahrtPunkte(e).map((x): [number, number] => [x.lng, x.lat]);
 	if (!linie.length) return undefined;
 	const pkt = (i: number) => ({ lng: linie[i][0], lat: linie[i][1] });
 	let gesamt = 0;

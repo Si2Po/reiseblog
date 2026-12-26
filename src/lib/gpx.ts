@@ -7,7 +7,8 @@
 */
 import { eintraegeVon } from '#lib/auswertung.ts';
 import { geplanteZiele } from '#lib/planung.ts';
-import type { LngLat, Reise } from '#lib/db/typen.ts';
+import { fahrtPunkte } from '#lib/geo/routen.ts';
+import { TYP_NAME, type LngLat, type Reise } from '#lib/db/typen.ts';
 
 const xml = (s: string) => s.replace(/[<>&"']/g, (z) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[z]!);
 const zahl = (n: number) => n.toFixed(6);
@@ -34,12 +35,10 @@ export function reiseGpx(r: Reise): File {
 	const strecken: string[] = [];
 	for (const e of eintraegeVon(r.id)) {
 		if (e.typ === 'drive') {
-			const punkte: LngLat[] = e.route?.length
-				? e.route
-				: [e.von, ...(e.via ?? []), e.nach].filter((o): o is NonNullable<typeof o> => !!o).map((o): LngLat => [o.lng, o.lat]);
+			const punkte: LngLat[] = e.route?.length ? e.route : fahrtPunkte(e).map((o): LngLat => [o.lng, o.lat]);
 			if (punkte.length > 1) strecken.push(strecke(`${e.datum} ${e.titel}`, punkte));
 		} else if (e.ort) {
-			wegpunkte.push(wegpunkt(e.ort.lat, e.ort.lng, e.titel, e.typ === 'stay' ? 'Übernachtung' : 'Ausflug', e.datum, e.text));
+			wegpunkte.push(wegpunkt(e.ort.lat, e.ort.lng, e.titel, TYP_NAME[e.typ], e.datum, e.text));
 		}
 	}
 	for (const [i, z] of geplanteZiele(r.id).entries()) wegpunkte.push(wegpunkt(z.ort.lat, z.ort.lng, `${i + 1}. ${z.name}`, 'Geplant', undefined, z.notiz));

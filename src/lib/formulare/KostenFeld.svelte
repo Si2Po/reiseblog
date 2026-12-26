@@ -8,7 +8,7 @@
 
 	let { kosten = $bindable([]), waehrung, typ }: { kosten: Kosten[]; waehrung: string; typ: Typ } = $props();
 
-	const VORSCHLAG: Record<Typ, KostenArt> = { drive: 'tanken', outing: 'eintritt', stay: 'einkauf' };
+	const VORSCHLAG: Record<Typ, KostenArt> = { drive: 'tanken', stop: 'tanken', outing: 'eintritt', stay: 'einkauf' };
 
 	function neu() {
 		kosten = [...kosten, { id: neueId(), art: kosten.length && typ === 'drive' ? 'maut' : VORSCHLAG[typ], betrag: null as unknown as number, waehrung: kosten.at(-1)?.waehrung ?? waehrung }];
@@ -34,7 +34,7 @@
 			<input class="wofuer" bind:value={k.notiz} placeholder="Wofür? z. B. Waschmaschine, Gas" maxlength="60" aria-label="Wofür" />
 		{/if}
 	{/each}
-	<button type="button" class="dazu" onclick={neu}><Plus size={16} /> {typ === 'drive' ? 'Tanken, Maut, Fähre …' : typ === 'outing' ? 'Eintritt, Essen …' : 'Ausgabe'}</button>
+	<button type="button" class="dazu" onclick={neu}><Plus size={16} /> {typ === 'drive' || typ === 'stop' ? 'Tanken, Maut, Fähre …' : typ === 'outing' ? 'Eintritt, Essen …' : 'Ausgabe'}</button>
 </div>
 
 <style>

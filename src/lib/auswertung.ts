@@ -5,7 +5,7 @@ import { plusTage } from '#lib/datum.ts';
 import { daten } from '#lib/db/daten.svelte.ts';
 import { abstand } from '#lib/geo.ts';
 
-const TYP_FOLGE = { drive: 0, outing: 1, stay: 2 };
+const TYP_FOLGE = { drive: 0, stop: 1, outing: 2, stay: 3 };
 
 /**
  * Reihenfolge am Tag: Die Übernachtung schließt den Tag ab (steht immer nach Fahrt und Ausflug).
@@ -26,6 +26,9 @@ export const eintraegeVon = (reise: string): Eintrag[] => daten.eintraege.filter
 export const fotosVon = (reise: string): Foto[] =>
 	daten.fotos.filter((f) => f.reise === reise).sort((a, b) => a.aufgenommen.localeCompare(b.aufgenommen));
 export const fotosVonEintrag = (eintrag: string): Foto[] => daten.fotos.filter((f) => f.eintrag === eintrag);
+
+/** Stopps einer Fahrt in zeitlicher Reihenfolge */
+export const stoppsVon = (fahrt: string): Eintrag[] => daten.eintraege.filter((e) => e.typ === 'stop' && e.fahrt === fahrt).sort(eintragFolge);
 
 /** Fahrzeit einer Fahrt: eigene Angabe vor berechneter; 0 = bewusst keine → undefined */
 export const fahrMinuten = (e: Eintrag): number | undefined => (e.fahrzeit === undefined ? e.minuten : e.fahrzeit || undefined);

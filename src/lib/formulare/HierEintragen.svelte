@@ -21,7 +21,11 @@
 	import { ortsname } from '#lib/geo/dienste.ts';
 	import { heute } from '#lib/datum.ts';
 	import { fotosWaehlen } from '#lib/fotos/import.ts';
-	import { aktuelleUebernachtung, offeneFahrt, weiterfahren } from '#lib/unterwegs.ts';
+	import MapPinSimple from 'phosphor-svelte/lib/MapPinSimple';
+	import FlagCheckered from 'phosphor-svelte/lib/FlagCheckered';
+	import { aktuelleUebernachtung, offeneFahrt, weiterfahren, fahrtStarten, stoppHier, fahrtHierBeenden } from '#lib/unterwegs.ts';
+	import { stoppsVon, laufendeReise } from '#lib/auswertung.ts';
+	import { wort } from '#lib/datum.ts';
 	import type { Ort, Typ } from '#lib/db/typen.ts';
 
 	let ort = $state<Ort | undefined>();
@@ -56,11 +60,22 @@
 	const hierGeschlafen = aktuelleUebernachtung();
 	const unterwegsNach = $derived(offeneFahrt(reise));
 
+	/** „Weiterfahren“ vom aktuellen Platz bzw. „Fahrt starten“ von hier */
 	async function losfahren() {
-		if (!hierGeschlafen) return;
-		await weiterfahren(hierGeschlafen);
+		if (hierGeschlafen) await weiterfahren(hierGeschlafen);
+		else await fahrtStarten(reise, ort);
 		ui.dialog = null;
-		ui.zeige('Gute Fahrt! Am Ziel einfach „Hier eintragen“ → Übernachtung.');
+		ui.zeige('Gute Fahrt! Unterwegs „Stopp hier“ tippen, am Ziel „Übernachtung“ oder „Fahrt beenden“.', undefined, 5000);
+	}
+	async function stopp() {
+		if (!unterwegsNach) return;
+		ui.dialog = null;
+		await stoppHier(unterwegsNach, ort);
+	}
+	async function beenden() {
+		if (!unterwegsNach) return;
+		ui.dialog = null;
+		await fahrtHierBeenden(unterwegsNach, ort);
 	}
 
 	function weiter(typ: Typ) {
@@ -98,11 +113,26 @@
 		</label>
 
 		{#if unterwegsNach}
-			<p class="unterwegs"><Van size={18} /> Unterwegs: <b>{unterwegsNach.titel}</b> – mit „Übernachtung“ endet die Fahrt hier.</p>
-		{:else if hierGeschlafen}
-			<button class="weiterfahren" onclick={losfahren}>
+			{@const n = stoppsVon(unterwegsNach.id).length}
+			<p class="unterwegs">
+				<Van size={18} /> Unterwegs: <b>{unterwegsNach.titel}</b>{n ? ` · ${n} ${wort(n, 'Stopp', 'Stopps')}` : ''}
+			</p>
+			<div class="fahrt">
+				<button class="weiterfahren" onclick={stopp} disabled={sucht}>
+					<MapPinSimple size={22} weight="fill" />
+					<span><b>Stopp hier</b><small>Pause, Tanken, Aussicht – Fotos und mehr danach</small></span>
+				</button>
+				<button class="knopf still" onclick={beenden} disabled={sucht}><FlagCheckered size={18} /> Fahrt hier beenden</button>
+			</div>
+			<p class="tipp">Oder unten „Übernachtung“ – dann endet die Fahrt dort.</p>
+		{:else if hierGeschlafen || laufendeReise()?.id === reise}
+			<button class="weiterfahren" onclick={losfahren} disabled={!hierGeschlafen && sucht}>
 				<Van size={22} weight="duotone" />
-				<span><b>Weiterfahren</b><small>„{hierGeschlafen.titel}“ endet heute, die Fahrt beginnt</small></span>
+				{#if hierGeschlafen}
+					<span><b>Weiterfahren</b><small>„{hierGeschlafen.titel}“ endet heute, die Fahrt beginnt</small></span>
+				{:else}
+					<span><b>Fahrt starten</b><small>Ziel offen – unterwegs Stopps eintragen</small></span>
+				{/if}
 			</button>
 		{/if}
 
@@ -195,6 +225,22 @@
 		border-radius: var(--radius);
 		background: var(--flaeche);
 		font-weight: 600;
+	}
+	.fahrt {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.fahrt .knopf {
+		justify-content: center;
+	}
+	.tipp {
+		margin: 8px 2px 0;
+		font-size: 13px;
+		color: var(--text-2);
+	}
+	.weiterfahren:disabled {
+		opacity: 0.6;
 	}
 	.weiterfahren {
 		display: flex;

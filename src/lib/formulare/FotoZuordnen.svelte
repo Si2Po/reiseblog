@@ -6,9 +6,7 @@
   Hinzufügen (Hinweis „Zuordnen“) und für mehrere ausgewählte Fotos im Album.
 -->
 <script lang="ts">
-	import Tent from 'phosphor-svelte/lib/Tent';
-	import Van from 'phosphor-svelte/lib/Van';
-	import Footprints from 'phosphor-svelte/lib/Footprints';
+	import { TYP_SYMBOL } from '#lib/ui/typSymbol.ts';
 	import Moon from 'phosphor-svelte/lib/Moon';
 	import CalendarBlank from 'phosphor-svelte/lib/CalendarBlank';
 	import Check from 'phosphor-svelte/lib/Check';
@@ -18,7 +16,7 @@
 	import { reisenSortiert, tage } from '#lib/auswertung.ts';
 	import { tagLang, jahr, wort, reiseTag } from '#lib/datum.ts';
 	import { reiseAm, ortOhneGps } from '#lib/fotos/import.ts';
-	import type { Eintrag, Foto } from '#lib/db/typen.ts';
+	import { TYP_NAME, type Eintrag, type Foto } from '#lib/db/typen.ts';
 
 	let { fotos: ids }: { fotos: string[] } = $props();
 	// svelte-ignore state_referenced_locally
@@ -30,7 +28,7 @@
 	/** gewählter Eintrag; '' = nur zur Reise */
 	let ziel = $state(fotos.every((f) => f.eintrag && f.eintrag === erstes?.eintrag) ? erstes!.eintrag! : '');
 
-	const SYMBOL = { stay: Tent, drive: Van, outing: Footprints };
+	const SYMBOL = TYP_SYMBOL;
 	interface Zeile {
 		key: string;
 		eintrag: Eintrag;
@@ -53,7 +51,7 @@
 				kopf: `Tag ${reiseTag(r.start, t.datum)} · ${tagLang(t.datum)}`,
 				passt: tageDerFotos.has(t.datum),
 				zeilen: [
-					...t.eintraege.map((e) => ({ key: e.id, eintrag: e, titel: e.titel, unter: { stay: 'Übernachtung', drive: 'Fahrt', outing: 'Ausflug' }[e.typ] })),
+					...t.eintraege.map((e) => ({ key: e.id, eintrag: e, titel: e.titel, unter: TYP_NAME[e.typ] })),
 					...t.naechte.map((n) => ({ key: n.eintrag.id + ':' + n.nr, eintrag: n.eintrag, titel: n.eintrag.titel, unter: `Nacht ${n.nr} von ${n.von}`, nacht: true }))
 				]
 			}))

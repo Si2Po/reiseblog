@@ -3,9 +3,7 @@
 	import { onMount } from 'svelte';
 	import MagnifyingGlass from 'phosphor-svelte/lib/MagnifyingGlass';
 	import X from 'phosphor-svelte/lib/X';
-	import Tent from 'phosphor-svelte/lib/Tent';
-	import Van from 'phosphor-svelte/lib/Van';
-	import Footprints from 'phosphor-svelte/lib/Footprints';
+	import { TYP_SYMBOL } from '#lib/ui/typSymbol.ts';
 	import MapTrifold from 'phosphor-svelte/lib/MapTrifold';
 	import Reiter from '#lib/ui/Reiter.svelte';
 	import { daten } from '#lib/db/daten.svelte.ts';
@@ -63,7 +61,7 @@
 		if (!ui.breit) ui.hoehe = 'halb';
 	}
 
-	const SYMBOL = { stay: Tent, drive: Van, outing: Footprints };
+	const SYMBOL = TYP_SYMBOL;
 	const umschalten = (t: Typ) => (typen = typen.includes(t) ? typen.filter((x) => x !== t) : [...typen, t]);
 </script>
 
