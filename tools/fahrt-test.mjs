@@ -42,7 +42,8 @@ async function klein() {
 const stoppTitel = async () => (await p.locator('.typ-stop .ein-titel').allInnerTexts()).map((t) => t.trim());
 /** „…“-Menü eines Eintrags öffnen und einen Punkt wählen */
 async function menue(eintrag, punkt) {
-	await eintrag.locator('.ein-knopf').click();
+	// nur aufklappen, wenn noch zu (nach dem Speichern ist der Eintrag schon offen)
+	if ((await eintrag.locator('.ein-knopf').getAttribute('aria-expanded')) !== 'true') await eintrag.locator('.ein-knopf').click();
 	await warte(300);
 	await eintrag.getByRole('button', { name: 'Mehr' }).click();
 	await warte(300);
@@ -92,7 +93,7 @@ await foto('3-zwei-stopps');
 await menue(p.locator('.typ-stop').first(), 'Details');
 await warte(400);
 ok((await p.locator('.dialog input[type="time"]').count()) === 1, 'Stopp-Formular hat ein Uhrzeit-Feld');
-const zahlFeld = (name) => p.locator('.dialog .zeile', { hasText: name }).locator('input');
+const zahlFeld = (name) => p.locator('.dialog').getByRole('spinbutton', { name: { Kilometerstand: 'km', Getankt: 'Liter' }[name], exact: true });
 await zahlFeld('Kilometerstand').fill('48210');
 await zahlFeld('Getankt').fill('62.5');
 await p.locator('.dialog').getByRole('button', { name: /Tanken, Maut/ }).click();
@@ -104,6 +105,19 @@ await warte(1200);
 const stoppMeta = await p.locator('.typ-stop .ein-meta').first().innerText();
 ok(/48\.210 km/.test(stoppMeta) && /62,5 Liter/.test(stoppMeta) && /Tanken/.test(stoppMeta), `Stopp zeigt „${stoppMeta.trim()}“`);
 ok((await p.locator('.kosten', { hasText: 'Tanken' }).count()) === 1, 'Tanken am Stopp zählt in den Reisekosten');
+
+// --- zweiter Tankstopp → Verbrauch (Volltank-Methode): 11 l auf 100 km ---
+await menue(p.locator('.typ-stop').nth(1), 'Details');
+await warte(400);
+await zahlFeld('Kilometerstand').fill('48310');
+await zahlFeld('Getankt').fill('11');
+await p.locator('.dialog').getByRole('button', { name: 'Speichern' }).click();
+await warte(1000);
+const meta2 = await p.locator('.typ-stop .ein-meta').nth(1).innerText();
+ok(meta2.includes('11,0 l/100 km'), `Verbrauch am Stopp: „${meta2.trim()}“`);
+const verbrauch = (await p.locator('.verbrauch').innerText()).replace(/\s+/g, ' ');
+ok(verbrauch.includes('11,0 l/100 km') && verbrauch.includes('100 km'), `Verbrauch der Reise: „${verbrauch}“`);
+await foto('4b-verbrauch');
 
 // --- Fahrt beenden ---
 await ctx.setGeolocation(ORTE.erding);
@@ -141,12 +155,43 @@ ok((await p.locator('.schiebeleiste').count()) === 0, '„Fertig“ beendet das 
 
 // --- Fahrt löschen nimmt Stopps mit, Rückgängig holt sie zurück ---
 await menue(p.locator('.typ-drive').first(), 'Löschen');
-await warte(500);
+await p.locator('.hinweis', { hasText: 'gelöscht' }).waitFor({ timeout: 5000 }).catch(() => {});
 ok((await p.locator('.typ-stop').count()) === 0 && (await p.locator('.hinweis', { hasText: '2 Stopps' }).count()) === 1, 'Fahrt samt Stopps gelöscht');
 await p.locator('.hinweis').getByRole('button').first().click();
 await warte(900);
 ok((await p.locator('.typ-stop').count()) === 2 && (await p.locator('.typ-drive').count()) === 1, 'Rückgängig: Fahrt und Stopps wieder da');
 await foto('7-ende');
+
+// --- PC: Eintrag per Ziehen umsortieren ---
+const pc = await b.newContext({ viewport: { width: 1280, height: 860 }, locale: 'de-DE' });
+const q = await pc.newPage();
+q.on('pageerror', (e) => fehler.push(e.message));
+await q.goto(BASIS);
+await q.waitForTimeout(2500);
+await q.getByText('Beispielreisen laden').click();
+await q.waitForTimeout(1500);
+// Beispielreise mit Ausflügen öffnen; einen Ausflug an die obere Kante einer Fahrt (anderer Tag) ziehen
+const links = await q.locator('a.reise').evaluateAll((l) => l.map((a) => a.getAttribute('href')));
+for (const href of links) {
+	await q.locator(`a.reise[href="${href}"]`).click();
+	await q.waitForTimeout(1500);
+	if ((await q.locator('.typ-outing').count()) && (await q.locator('.typ-drive').count())) break;
+	await q.getByRole('button', { name: 'Zurück' }).or(q.getByRole('link', { name: 'Zurück' })).first().click();
+	await q.waitForTimeout(800);
+}
+const ausflug = q.locator('.typ-outing').first();
+const ausTitel = (await ausflug.locator('.ein-titel').innerText()).trim();
+const zielTag = q.locator('.tag').filter({ has: q.locator('.typ-drive') }).filter({ hasNot: q.locator('.typ-outing') }).first();
+const fahrtPc = zielTag.locator('.typ-drive').first();
+const fahrtTitel = (await fahrtPc.locator('.ein-titel').innerText()).trim();
+const tagText = (await zielTag.locator('.tagkopf').innerText()).replace(/\s+/g, ' ');
+await ausflug.dragTo(fahrtPc, { targetPosition: { x: 60, y: 6 } }); // obere Kante = davor
+await q.waitForTimeout(900);
+const reihePc = (await q.locator('.tag').filter({ has: q.locator('.ein-titel', { hasText: fahrtTitel }) }).first().locator('.ein .ein-titel').allInnerTexts()).map((x) => x.trim());
+ok(reihePc.indexOf(ausTitel) >= 0 && reihePc.indexOf(ausTitel) < reihePc.indexOf(fahrtTitel), `PC: „${ausTitel}“ vor „${fahrtTitel}“ gezogen (${tagText}: ${reihePc.join(' | ')})`);
+ok((await q.locator('.hinweis', { hasText: 'jetzt am' }).count()) === 1, 'Hinweis auf den neuen Tag');
+await q.screenshot({ path: 'tools/bilder/fahrt-8-pc-ziehen.png' });
+await pc.close();
 
 console.log(fehler.length ? '\nFEHLER:\n' + fehler.join('\n') : '\nAlles gut.');
 await b.close();

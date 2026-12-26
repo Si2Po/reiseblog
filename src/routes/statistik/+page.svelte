@@ -1,5 +1,6 @@
 <!-- Statistik über alle Reisen, Weltkarte mit besuchten Ländern. -->
 <script lang="ts">
+	import { verbrauchText } from '#lib/verbrauch.ts';
 	import { onMount } from 'svelte';
 	import CaretRight from 'phosphor-svelte/lib/CaretRight';
 	import X from 'phosphor-svelte/lib/X';
@@ -76,7 +77,7 @@
 			<div><b>{s.fotos}</b><span>{wort(s.fotos, 'Foto', 'Fotos')}</span></div>
 		</div>
 
-		{#if s.schnitt.preisProNacht !== null || s.schnitt.kmProFahrtag !== null || s.schnitt.sterne !== null}
+		{#if s.schnitt.preisProNacht !== null || s.schnitt.kmProFahrtag !== null || s.schnitt.sterne !== null || s.schnitt.verbrauch !== null}
 			<h4>Im Schnitt</h4>
 			<dl class="schnitt zahl">
 				{#if s.schnitt.preisProNacht !== null}<div><dt>pro bezahlter Nacht</dt><dd>ca. {zahl(Math.round(s.schnitt.preisProNacht))} €</dd></div>{/if}
@@ -84,6 +85,7 @@
 				{#if s.schnitt.strom !== null}<div><dt>Nächte mit Strom</dt><dd>{prozent(s.schnitt.strom)}</dd></div>{/if}
 				{#if s.schnitt.naechteProPlatz !== null}<div><dt>Nächte pro Platz</dt><dd>{komma(s.schnitt.naechteProPlatz)}</dd></div>{/if}
 				{#if s.schnitt.kmProFahrtag !== null}<div><dt>km pro Fahrtag</dt><dd>{zahl(Math.round(s.schnitt.kmProFahrtag))} km</dd></div>{/if}
+				{#if s.schnitt.verbrauch !== null}<div><dt>Verbrauch</dt><dd>{verbrauchText(s.schnitt.verbrauch)}</dd></div>{/if}
 				{#if s.schnitt.sterne !== null}<div><dt>Bewertung der Plätze</dt><dd>{komma(s.schnitt.sterne)} ★</dd></div>{/if}
 			</dl>
 		{/if}

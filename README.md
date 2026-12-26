@@ -9,7 +9,8 @@ Ein Reisetagebuch für Camper-Reisen – als Web-App, die sich auf dem iPhone wi
 - **Suche** nach Ort, Notiz, Jahr und Zeitraum
 - **„Hier eintragen“** mit dem aktuellen Standort, „Weiterfahren“ zählt die Nächte selbst
 - **Fahrt-Modus**: Fahrt starten, unterwegs mit einem Tipp „Stopp hier“ – mit Fotos, Kilometerstand, Tanken; die Route führt durch die Stopps
-- **Zeitleiste umsortieren**: Einträge früher oder später schieben, auch auf den Tag davor oder danach
+- **Verbrauch** in l/100 km aus den Tankstopps, je Reise und in der Statistik
+- **Zeitleiste umsortieren**: Einträge früher oder später schieben, auch auf den Tag davor oder danach; am PC per Ziehen
 - **Ziele merken und planen**, unterwegs mit Hinweis auf gemerkte Ziele in der Nähe
 - **Kosten** je Reise (Übernachtung, Tanken, Maut, Fähre …), auch in fremder Währung
 - **Wetter** zu jedem Reisetag, automatisch nachgetragen

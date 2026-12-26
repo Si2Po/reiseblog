@@ -21,7 +21,9 @@
 	import MapPinSimple from 'phosphor-svelte/lib/MapPinSimple';
 	import { tick } from 'svelte';
 	import { verschiebbar, kannSchieben, eintragSchieben } from '#lib/reihenfolge.ts';
+	import { eintragZiehbar, eintragAblage } from '#lib/ui/eintragZiehen.ts';
 	import { routeErneuern } from '#lib/geo/routen.ts';
+	import { tankungenIn, verbrauchSchnitt, verbrauchBeiStopp, verbrauchText } from '#lib/verbrauch.ts';
 	import Moon from 'phosphor-svelte/lib/Moon';
 	import X from 'phosphor-svelte/lib/X';
 	import Camera from 'phosphor-svelte/lib/Camera';
@@ -92,6 +94,9 @@
 	const geplant = $derived(alleGeplant.filter((z) => !nahe.some((n) => n.ziel.id === z.id)));
 	const posten = $derived(r ? reiseKosten(r.id) : []);
 	const gesamt = $derived(summe(posten));
+	// Verbrauch der Reise aus den Tankstopps (Volltank-Methode, siehe verbrauch.ts)
+	const tankungen = $derived(r ? tankungenIn(new Set(daten.eintraege.filter((e) => e.reise === r.id).map((e) => e.id))) : []);
+	const verbrauch = $derived(verbrauchSchnitt(tankungen));
 	// Reise in der Zukunft ohne Einträge: Planung statt leerer Kennzahlen zeigen
 	const inPlanung = $derived(!!r && r.start > heute() && !alleTage.length && !fs.length);
 	let offen = $state<string | null>(null);
@@ -173,7 +178,8 @@
 		if (e.typ === 'stop') {
 			const werte = ['kmstand', 'liter'].map((k) => (e.merkmale?.[k] !== undefined ? wertText(merkmal(k)!, e.merkmale[k]) : ''));
 			const ortName = e.ort?.name && e.ort.name !== e.titel ? e.ort.name : '';
-			return [e.zeit?.slice(0, 5), ortName, ...werte, ausgabenText(e)].filter(Boolean).join(' · ') || 'Stopp';
+			const v = verbrauchBeiStopp(e.id);
+			return [e.zeit?.slice(0, 5), ortName, ...werte, v ? verbrauchText(v) : '', ausgabenText(e)].filter(Boolean).join(' · ') || 'Stopp';
 		}
 		if (e.typ === 'drive') {
 			const teile = [e.km ? `${zahl(e.km)} km` : '', fahrMinuten(e) ? dauer(fahrMinuten(e)!) : '', stoppText].filter(Boolean);
@@ -266,6 +272,12 @@
 		await tick();
 		document.getElementById('e-' + e.id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 		if (neuerTag) ui.zeige(`Jetzt am ${tagLang(neuerTag)}`);
+	}
+
+	/** am PC per Ziehen abgelegt */
+	function abgelegt(e: Eintrag, datum: string) {
+		if (e.typ === 'stop') routeErneuern(e.fahrt);
+		if (datum !== e.datum) ui.zeige(`„${e.titel}“ jetzt am ${tagLang(datum)}`);
 	}
 
 	const bearbeiten = (e: Eintrag) => (ui.dialog = { art: 'eintrag', id: e.id });
@@ -446,7 +458,7 @@
 				{@const ersteNacht = tag.eintraege.findIndex((e) => e.typ === 'stay')}
 				<li class="tag">
 					<!-- Foto auf den Tag ziehen = nur zur Reise (erscheint am Aufnahmetag) -->
-					<div class="tagkopf" {@attach fotoAblage(() => ({ reise: r.id }))}>
+					<div class="tagkopf" {@attach fotoAblage(() => ({ reise: r.id }))} {@attach eintragAblage(() => ({ datum: tag.datum }), abgelegt)}>
 						<span class="tagnr zahl">Tag {reiseTag(r.start, tag.datum)}</span>
 						<span>{tagLang(tag.datum)}</span>
 						{#if tagesWetter(tag)}
@@ -464,7 +476,12 @@
 						{#each tag.naechte as nacht (nacht.eintrag.id + nacht.nr)}
 							{@const e = nacht.eintrag}
 							{@const schluessel = e.id + ':' + nacht.nr}
-							<div class="ein folge" class:markiert={offen === schluessel} {@attach fotoAblage(() => ({ reise: e.reise, eintrag: e.id }))}>
+							<div
+								class="ein folge"
+								class:markiert={offen === schluessel}
+								{@attach fotoAblage(() => ({ reise: e.reise, eintrag: e.id }))}
+								{@attach eintragAblage(() => ({ datum: tag.datum, ende: true }), abgelegt)}
+							>
 								<Wischzeile
 									links={[{ text: 'Details', icon: PencilSimple, los: () => bearbeiten(e) }]}
 									rechts={{ text: 'Hinzufügen', icon: Plus, los: () => hinzufuegen(e, tag.datum) }}
@@ -488,7 +505,14 @@
 						{#if i === ersteNacht}{@render folgeNaechte()}{/if}
 						{@const Sym = SYMBOL[e.typ]}
 						{@const ef = fotosVonEintrag(e.id)}
-						<div class="ein typ-{e.typ}" class:markiert={offen === e.id} id="e-{e.id}" {@attach fotoAblage(() => ({ reise: e.reise, eintrag: e.id }))}>
+						<div
+							class="ein typ-{e.typ}"
+							class:markiert={offen === e.id}
+							id="e-{e.id}"
+							{@attach fotoAblage(() => ({ reise: e.reise, eintrag: e.id }))}
+							{@attach eintragZiehbar(e)}
+							{@attach eintragAblage(() => ({ datum: tag.datum, ziel: e, ende: true }), abgelegt)}
+						>
 							<Wischzeile
 								links={[
 									{ text: 'Löschen', icon: Trash, gefahr: true, los: () => loeschen(e) },
@@ -550,6 +574,20 @@
 				{#if n && euro !== null}
 					<p>{nurEuro(gesamt) ? '' : '≈ '}{preisText(Math.round(euro / n), 'EUR')} pro Nacht{nurEuro(gesamt) ? '' : ' · umgerechnet mit aktuellen Kursen'}</p>
 				{/if}
+			</section>
+		{/if}
+
+		{#if verbrauch !== null && !filter}
+			<section class="kosten verbrauch">
+				<h4>Verbrauch</h4>
+				<dl class="zahl">
+					<div class="summe"><dt>Im Schnitt</dt><dd>{verbrauchText(verbrauch)}</dd></div>
+				</dl>
+				<p>
+					Aus {tankungen.length}
+					{wort(tankungen.length, 'Tankstopp', 'Tankstopps')} mit Kilometerstand · {zahl(tankungen.reduce((s, t) => s + t.strecke!, 0))} km · gerechnet von
+					Volltanken zu Volltanken
+				</p>
 			</section>
 		{/if}
 
@@ -824,6 +862,18 @@
 		transition: background 0.3s;
 	}
 	/* Foto wird gerade darüber gezogen (PC) */
+	/* Einträge ziehen (PC): Linie zeigt, wo er landet */
+	.ein:global(.gezogen) {
+		opacity: 0.4;
+	}
+	.ein:global(.ablage-davor),
+	.tagkopf:global(.ablage-davor) {
+		box-shadow: 0 -3px 0 0 var(--rf);
+	}
+	.ein:global(.ablage-danach),
+	.tagkopf:global(.ablage-danach) {
+		box-shadow: 0 3px 0 0 var(--rf);
+	}
 	.ein:global(.ablage),
 	.tagkopf:global(.ablage) {
 		outline: 2px dashed var(--rf);

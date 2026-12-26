@@ -74,3 +74,22 @@ export async function eintragSchieben(e: Eintrag, richtung: -1 | 1): Promise<str
 	await ordnen(richtung < 0 ? [...dort, e] : [e, ...dort], ziel);
 	return ziel;
 }
+
+/**
+ * Am PC per Ziehen abgelegt: Eintrag `e` an den Tag `datum` legen –
+ * vor bzw. hinter `ziel` (ein verschiebbarer Eintrag dieses Tages), sonst an den Anfang (Tageskopf)
+ * oder ans Ende (auf eine Übernachtung/Folgenacht gezogen = vor die Übernachtung).
+ * Gibt false zurück, wenn sich nichts ändert.
+ */
+export async function eintragAblegen(e: Eintrag, datum: string, ort: { ziel?: Eintrag; davor?: boolean; ende?: boolean }): Promise<boolean> {
+	if (!verschiebbar(e) || ort.ziel?.id === e.id) return false;
+	const liste = beweglich(e.reise, datum).filter((x) => x.id !== e.id);
+	let i = ort.ende ? liste.length : 0;
+	const j = ort.ziel ? liste.findIndex((x) => x.id === ort.ziel!.id) : -1;
+	if (j >= 0) i = ort.davor ? j : j + 1;
+	liste.splice(i, 0, e);
+	const vorher = beweglich(e.reise, e.datum).map((x) => x.id);
+	if (datum === e.datum && vorher.join() === liste.map((x) => x.id).join()) return false;
+	await ordnen(liste, datum);
+	return true;
+}

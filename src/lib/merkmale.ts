@@ -106,7 +106,7 @@ export const MERKMALE: Merkmal[] = [
 
 	// --- Fahrzeug (beim Stopp: Tachostand, Tanken) ---
 	{ key: 'kmstand', name: 'Kilometerstand', art: 'zahl', einheit: 'km', gilt: ['stop'], gruppe: 'fahrzeug' },
-	{ key: 'liter', name: 'Getankt', art: 'zahl', einheit: 'Liter', gilt: ['stop'], gruppe: 'fahrzeug' }
+	{ key: 'liter', name: 'Getankt', art: 'zahl', einheit: 'Liter', gilt: ['stop'], gruppe: 'fahrzeug', hilfe: 'Beim Volltanken mit Kilometerstand → Verbrauch' }
 ];
 
 export const merkmal = (key: string) => MERKMALE.find((m) => m.key === key);

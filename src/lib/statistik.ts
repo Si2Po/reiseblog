@@ -3,6 +3,7 @@
   Länder werden aus den Koordinaten bestimmt (Punkt-in-Fläche mit den Natural-Earth-Grenzen in
   static/laender.json) – so zählen auch ältere Einträge ohne Ländercode.
 */
+import { tankungenIn, verbrauchSchnitt } from '#lib/verbrauch.ts';
 import { asset } from '$app/paths';
 import { daten } from '#lib/db/daten.svelte.ts';
 import { eintraegeVon, km, naechte, platzBewertung, besuche } from '#lib/auswertung.ts';
@@ -83,6 +84,8 @@ export interface Schnitt {
 	sterne: number | null;
 	/** km pro Fahrtag */
 	kmProFahrtag: number | null;
+	/** Verbrauch l/100 km aus den Tankstopps (Volltank-Methode) */
+	verbrauch: number | null;
 	/** Nächte pro Platz (wie lange man bleibt) */
 	naechteProPlatz: number | null;
 }
@@ -232,6 +235,7 @@ function schnittRechnen(stays: Eintrag[], alle: Eintrag[]): Schnitt {
 		strom: teile(mitStrom, mitAusstattung),
 		sterne: teile(sterneSumme, sterneAnzahl),
 		kmProFahrtag: teile(km, fahrtage),
+		verbrauch: verbrauchSchnitt(tankungenIn(new Set(alle.map((e) => e.id)))),
 		naechteProPlatz: teile(
 			stays.reduce((s, e) => s + (e.naechte ?? 1), 0),
 			plaetze
