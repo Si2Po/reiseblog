@@ -174,7 +174,7 @@
 	function metaText(e: Eintrag): string {
 		const stopps = e.typ === 'drive' ? stoppsVon(e.id).length : 0;
 		const stoppText = stopps ? `${stopps} ${wort(stopps, 'Stopp', 'Stopps')}` : '';
-		if (e.typ === 'drive' && e.von && !e.nach) return ['unterwegs …', stoppText].filter(Boolean).join(' · ');
+		if (e.typ === 'drive' && e.von && !e.nach) return ['unterwegs …', stoppText, e.km ? `bisher ${zahl(e.km)} km` : ''].filter(Boolean).join(' · ');
 		if (e.typ === 'stop') {
 			const werte = ['kmstand', 'liter'].map((k) => (e.merkmale?.[k] !== undefined ? wertText(merkmal(k)!, e.merkmale[k]) : ''));
 			const ortName = e.ort?.name && e.ort.name !== e.titel ? e.ort.name : '';

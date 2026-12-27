@@ -252,11 +252,12 @@
 		} else if (typ === 'drive') {
 			// Strecke unverändert (gleiche Punkte)? Dann die berechnete Route behalten.
 			const punkte = (liste: (Ort | undefined)[]) => JSON.stringify(liste.map((o) => (o ? [o.lat, o.lng] : null)));
-			const gleich = !!alt?.von && !!alt?.nach && punkte([alt.von, ...(alt.via ?? []), alt.nach]) === punkte([von, ...via, nach]);
+			// gilt auch für offene Fahrten (Ziel auf beiden Seiten leer) – deren Route läuft durch die Stopps
+			const gleich = !!alt?.von && punkte([alt.von, ...(alt.via ?? []), alt.nach]) === punkte([von, ...via, nach]);
 			const zw = via.length ? via : undefined;
 			neu = gleich
 				? { ...gemeinsam, text: text.trim() || undefined, von, nach, via: zw, route: alt!.route, km: alt!.km, minuten: alt!.minuten, routeOk: alt!.routeOk, fahrzeit: fahrzeitWert() }
-				: { ...gemeinsam, text: text.trim() || undefined, von, nach, via: zw, routeOk: von && nach ? false : undefined, fahrzeit: fahrzeitWert() };
+				: { ...gemeinsam, text: text.trim() || undefined, von, nach, via: zw, routeOk: von ? false : undefined, fahrzeit: fahrzeitWert() };
 		} else if (typ === 'stop') neu = { ...gemeinsam, text: text.trim() || undefined, ort, fahrt: fahrtId };
 		else neu = { ...gemeinsam, text: text.trim() || undefined, ort };
 		if (alt) neu.id = alt.id;

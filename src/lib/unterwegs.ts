@@ -98,9 +98,9 @@ export function fahrtStarten(reise: string, von: Ort | undefined): Promise<Eintr
 	});
 }
 
-/** „Stopp hier“: Stopp zur Fahrt mit Ort und Uhrzeit */
-export function stoppEintragen(fahrt: Eintrag, ort: Ort | undefined): Promise<Eintrag> {
-	return daten.speichern('eintraege', {
+/** „Stopp hier“: Stopp zur Fahrt mit Ort und Uhrzeit; die Straßenroute bis hierher wird gleich berechnet */
+export async function stoppEintragen(fahrt: Eintrag, ort: Ort | undefined): Promise<Eintrag> {
+	const s = await daten.speichern('eintraege', {
 		reise: fahrt.reise,
 		typ: 'stop',
 		fahrt: fahrt.id,
@@ -109,6 +109,8 @@ export function stoppEintragen(fahrt: Eintrag, ort: Ort | undefined): Promise<Ei
 		zeit: jetzt(),
 		ort
 	});
+	if (ort) routeErneuern(fahrt.id);
+	return s;
 }
 
 /** Offene Fahrt hier beenden: Ziel setzen, Straßenroute (durch die Stopps) berechnen */

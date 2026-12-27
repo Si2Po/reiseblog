@@ -85,7 +85,7 @@ await warte(3500);
 await voll();
 ok((await p.locator('.typ-stop').count()) === 2, `Zwei Stopps in der Zeitleiste: ${(await stoppTitel()).join(', ')}`);
 const offen = await p.locator('.typ-drive .ein-meta').first().innerText();
-ok(offen.includes('unterwegs') && offen.includes('2 Stopps'), `Offene Fahrt zeigt „${offen.trim()}“`);
+ok(offen.includes('unterwegs') && offen.includes('2 Stopps') && /bisher [\d.]+ km/.test(offen), `Offene Fahrt mit Straßenroute bis zum letzten Stopp: „${offen.trim()}“`);
 ok((await p.locator('.fahrtleiste').count()) === 1, 'Fahrt-Leiste (Stopp hier / Fahrt beenden) an der offenen Fahrt');
 await foto('3-zwei-stopps');
 

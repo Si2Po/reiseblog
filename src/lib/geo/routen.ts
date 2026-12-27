@@ -6,10 +6,19 @@ import { stoppsVon } from '#lib/auswertung.ts';
 import { TYP_NAME, type Eintrag, type Ort } from '#lib/db/typen.ts';
 
 const laeuft = new Set<string>();
+/** während einer Berechnung erneut angestoßen (z. B. Stopp kam dazu) → danach gleich noch einmal rechnen */
+const nochmal = new Set<string>();
+
+/** Lässt sich eine Straßenroute rechnen? Start und Ziel – oder bei offener Fahrt Start und mindestens ein Stopp mit Ort */
+export const routeMoeglich = (e: Eintrag) => e.typ === 'drive' && !!e.von && fahrtPunkte(e).length > 1;
 
 export async function routeNachtragen(id: string): Promise<boolean> {
 	const e = daten.eintrag(id);
-	if (!e || e.typ !== 'drive' || !e.von || !e.nach || laeuft.has(id)) return false;
+	if (!e || !routeMoeglich(e)) return false;
+	if (laeuft.has(id)) {
+		nochmal.add(id);
+		return false;
+	}
 	laeuft.add(id);
 	try {
 		const r = await routeBerechnen(fahrtPunkte(e));
@@ -22,6 +31,7 @@ export async function routeNachtragen(id: string): Promise<boolean> {
 		return false;
 	} finally {
 		laeuft.delete(id);
+		if (nochmal.delete(id)) routeNachtragen(id);
 	}
 }
 
@@ -58,7 +68,12 @@ export function fahrtPunkte(e: Eintrag, stopps = stoppsVon(e.id)): Ort[] {
 /** Route einer Fahrt neu berechnen lassen (z. B. weil ein Stopp dazukam oder wegfiel) */
 export async function routeErneuern(fahrt: string | undefined) {
 	const e = daten.eintrag(fahrt);
-	if (!e || e.typ !== 'drive' || !e.von || !e.nach) return;
+	if (!e || e.typ !== 'drive') return;
+	if (!routeMoeglich(e)) {
+		// offene Fahrt ohne Stopp mit Ort: keine (alte) Route mehr
+		if (e.route) await daten.speichern('eintraege', { ...e, route: undefined, km: undefined, minuten: undefined, routeOk: undefined });
+		return;
+	}
 	await daten.speichern('eintraege', { ...e, routeOk: false });
 	return routeNachtragen(e.id);
 }
@@ -75,7 +90,7 @@ export async function fahrtUeber(id: string, ort: Ort) {
 /** Alle Fahrten ohne Straßenroute nachrechnen (beim Start und wenn wieder Netz da ist) */
 export async function offeneRoutenNachtragen() {
 	if (!navigator.onLine) return;
-	const offen = daten.eintraege.filter((e) => e.typ === 'drive' && e.von && e.nach && e.routeOk === false);
+	const offen = daten.eintraege.filter((e) => e.routeOk === false && routeMoeglich(e));
 	for (const e of offen) {
 		await routeNachtragen(e.id);
 		await new Promise((r) => setTimeout(r, 1200)); // Routendienst schonen
