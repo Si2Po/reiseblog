@@ -23,7 +23,7 @@
 	import { verschiebbar, kannSchieben, eintragSchieben } from '#lib/reihenfolge.ts';
 	import { eintragZiehbar, eintragAblage } from '#lib/ui/eintragZiehen.ts';
 	import { routeErneuern } from '#lib/geo/routen.ts';
-	import { tankungenIn, verbrauchSchnitt, verbrauchBeiStopp, verbrauchText } from '#lib/verbrauch.ts';
+	import { tankungenIn, verbrauchSchnitt, verbrauchText } from '#lib/verbrauch.ts';
 	import Moon from 'phosphor-svelte/lib/Moon';
 	import X from 'phosphor-svelte/lib/X';
 	import Camera from 'phosphor-svelte/lib/Camera';
@@ -49,13 +49,13 @@
 	import { thema } from '#lib/thema.svelte.ts';
 	import { reiseFarbe } from '#lib/farben.ts';
 	import { fahrMinuten, naechte, km, plaetzeAnzahl, fotosVon, fotosVonEintrag, tage, reiseEnde, weitereFotos, nachtNotizen, stoppsVon } from '#lib/auswertung.ts';
-	import { merkmal, wertText } from '#lib/merkmale.ts';
+	import { stoppText as stoppAngaben, ausgabenText } from '#lib/stoppText.ts';
 	import { zeitraum, tagLang, monatJahr, reiseTag, dauer, zahl, preisText, notizZeit, heute, wort } from '#lib/datum.ts';
 	import { fotosWaehlen } from '#lib/fotos/import.ts';
 	import { aktuelleUebernachtung, weiterfahren, zieleInDerNaehe, entfernungText, eintragLoeschen, stoppHier, fahrtHierBeenden } from '#lib/unterwegs.ts';
 	import { laufendeReise } from '#lib/auswertung.ts';
 	import { wetterNachtragen, tagesWetter, wetterArt } from '#lib/wetter.ts';
-	import { reiseKosten, summe, wechselkurse, nurEuro, kostenName, type Betraege } from '#lib/kosten.svelte.ts';
+	import { reiseKosten, summe, wechselkurse, nurEuro, type Betraege } from '#lib/kosten.svelte.ts';
 	import { zielFarbe } from '#lib/map/zusatz.ts';
 	import Flag from 'phosphor-svelte/lib/Flag';
 	import type { Eintrag, Foto, Ziel } from '#lib/db/typen.ts';
@@ -148,7 +148,6 @@
 		Object.entries(b)
 			.map(([w, x]) => preisText(Math.round(x * 100) / 100, w))
 			.join(' + ');
-	const ausgabenText = (e: Eintrag) => (e.kosten ?? []).map((k) => `${kostenName(k)} ${preisText(k.betrag, k.waehrung)}`).join(' · ');
 
 	const SYMBOL = TYP_SYMBOL;
 
@@ -175,12 +174,7 @@
 		const stopps = e.typ === 'drive' ? stoppsVon(e.id).length : 0;
 		const stoppText = stopps ? `${stopps} ${wort(stopps, 'Stopp', 'Stopps')}` : '';
 		if (e.typ === 'drive' && e.von && !e.nach) return ['unterwegs …', stoppText, e.km ? `bisher ${zahl(e.km)} km` : ''].filter(Boolean).join(' · ');
-		if (e.typ === 'stop') {
-			const werte = ['kmstand', 'liter'].map((k) => (e.merkmale?.[k] !== undefined ? wertText(merkmal(k)!, e.merkmale[k]) : ''));
-			const ortName = e.ort?.name && e.ort.name !== e.titel ? e.ort.name : '';
-			const v = verbrauchBeiStopp(e.id);
-			return [e.zeit?.slice(0, 5), ortName, ...werte, v ? verbrauchText(v) : '', ausgabenText(e)].filter(Boolean).join(' · ') || 'Stopp';
-		}
+		if (e.typ === 'stop') return stoppAngaben(e) || 'Stopp';
 		if (e.typ === 'drive') {
 			const teile = [e.km ? `${zahl(e.km)} km` : '', fahrMinuten(e) ? dauer(fahrMinuten(e)!) : '', stoppText].filter(Boolean);
 			if (e.via?.length) teile.push('über ' + e.via.map((o) => o.name ?? 'Zwischenziel').join(', '));

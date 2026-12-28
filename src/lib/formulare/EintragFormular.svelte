@@ -2,7 +2,7 @@
   Eintrag anlegen/bearbeiten. Je nach Art andere Felder:
   - Übernachtung: Ort, Platz (bekannte Plätze in der Nähe werden vorgeschlagen), Nächte, Preis, Bewertung,
     Notizen mit Zeitpunkt (eine pro Erlebnis/Nacht)
-  - Fahrt: von → nach, Straßenroute wird im Hintergrund berechnet
+  - Fahrt: von → nach, Straßenroute wird im Hintergrund berechnet; ihre Stopps stehen als Liste dabei (antippen → Details des Stopps)
   - Ausflug: Ort und Text
   - Stopp (gehört zu einer Fahrt): Ort, Uhrzeit, Kilometerstand, Getankt, Ausgaben; die Route der Fahrt führt hindurch
   Eine Fahrt darf ohne Ziel gespeichert werden (offene Fahrt, wie nach „Fahrt starten“).
@@ -25,6 +25,7 @@
 	import X from 'phosphor-svelte/lib/X';
 	import CaretDown from 'phosphor-svelte/lib/CaretDown';
 	import CaretUp from 'phosphor-svelte/lib/CaretUp';
+	import CaretRight from 'phosphor-svelte/lib/CaretRight';
 	import Minus from 'phosphor-svelte/lib/Minus';
 	import Plus from 'phosphor-svelte/lib/Plus';
 	import ArrowsDownUp from 'phosphor-svelte/lib/ArrowsDownUp';
@@ -37,8 +38,9 @@
 	import LinkFeld from './LinkFeld.svelte';
 	import { daten } from '#lib/db/daten.svelte.ts';
 	import { ui } from '#lib/ui.svelte.ts';
-	import { heute, zahl, dauer, notizZeit } from '#lib/datum.ts';
-	import { vorschlagReise, reisenSortiert, plaetzeInDerNaehe, letzteUebernachtung, platzBewertung, eintraegeVon } from '#lib/auswertung.ts';
+	import { heute, zahl, dauer, notizZeit, tagLang } from '#lib/datum.ts';
+	import { vorschlagReise, reisenSortiert, plaetzeInDerNaehe, letzteUebernachtung, platzBewertung, eintraegeVon, stoppsVon } from '#lib/auswertung.ts';
+	import { stoppText } from '#lib/stoppText.ts';
 	import { routeNachtragen, routeErneuern, viaEinfuegen } from '#lib/geo/routen.ts';
 	import { offeneFahrt, naechteBis, eintragLoeschen } from '#lib/unterwegs.ts';
 	import MapPinSimple from 'phosphor-svelte/lib/MapPinSimple';
@@ -86,6 +88,8 @@
 	const fahrtId = v.fahrt;
 	const zugFahrt = $derived(daten.eintrag(fahrtId));
 	let uhrzeit = $state(v.zeit?.slice(0, 5) ?? (v.typ === 'stop' && (v.datum ?? heute()) === heute() ? format(new Date(), 'HH:mm') : ''));
+	// Fahrt: ihre Stopps (nur bei schon gespeicherten Fahrten)
+	const stopps = $derived(alt && typ === 'drive' ? stoppsVon(alt.id) : []);
 	const eintragFotos = $derived(alt ? daten.fotos.filter((f) => f.eintrag === alt.id).sort((a, b) => a.aufgenommen.localeCompare(b.aufgenommen)) : []);
 
 	// „Ausgabe hinzufügen“ aus der Zeitleiste: leere Zeile anlegen, hinscrollen, Betrag fokussieren
@@ -387,6 +391,29 @@
 				aria-label="Start und Ziel tauschen"
 				disabled={!von && !nach}><ArrowsDownUp size={18} /></button
 			>
+			{#if alt && typ === 'drive'}
+				<!-- Stopps der Fahrt: antippen öffnet die Details des Stopps, „+“ trägt einen nach -->
+				<div class="feld">
+					<span class="name">Stopps</span>
+					{#each stopps as s, i (s.id)}
+						<button type="button" class="via stopp" onclick={() => (ui.dialog = { art: 'eintrag', id: s.id })}>
+							<span class="via-nr zahl">{i + 1}</span>
+							<span class="via-txt"
+								><b>{s.titel || s.ort?.name || 'Stopp'}</b><span class="zahl"
+									>{[s.datum !== alt.datum ? tagLang(s.datum) : '', s.zeit?.slice(0, 5), stoppText(s, { mitZeit: false })].filter(Boolean).join(' · ')}</span
+								></span
+							>
+							<CaretRight size={16} />
+						</button>
+					{/each}
+					<button
+						type="button"
+						class="via-neu stopp-neu"
+						onclick={() => (ui.dialog = { art: 'eintrag', vorlage: { reise: alt.reise, typ: 'stop', fahrt: alt.id, datum: alt.datum } })}
+						><Plus size={16} /> Stopp nachtragen</button
+					>
+				</div>
+			{/if}
 			{#if via.length}
 				<div class="feld">
 					<span class="name">Über</span>
@@ -673,6 +700,29 @@
 	.via .rund {
 		width: 30px;
 		height: 30px;
+	}
+	/* Stopp-Zeile in den Fahrt-Details: ganze Zeile ist ein Knopf */
+	.stopp {
+		width: 100%;
+		margin-bottom: 6px;
+		border: 0;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.stopp .via-txt b,
+	.stopp .via-txt span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.stopp :global(svg) {
+		flex: none;
+		color: var(--text-2);
+	}
+	.via-neu.stopp-neu {
+		margin: 0;
 	}
 	.via-neu {
 		display: flex;

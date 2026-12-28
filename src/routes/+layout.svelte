@@ -261,7 +261,10 @@
 	{#if ui.dialog?.art === 'reise'}
 		<ReiseFormular id={ui.dialog.id} />
 	{:else if ui.dialog?.art === 'eintrag'}
-		<EintragFormular id={ui.dialog.id} vorlage={ui.dialog.vorlage} kostenNeu={ui.dialog.kostenNeu} />
+		<!-- key: aus einer Fahrt heraus einen Stopp öffnen = neues Formular statt des alten -->
+		{#key ui.dialog}
+			<EintragFormular id={ui.dialog.id} vorlage={ui.dialog.vorlage} kostenNeu={ui.dialog.kostenNeu} />
+		{/key}
 	{:else if ui.dialog?.art === 'hier'}
 		<HierEintragen />
 	{:else if ui.dialog?.art === 'platz'}

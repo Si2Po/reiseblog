@@ -1,4 +1,4 @@
-// Test: Fahrt-Modus (Fahrt starten, „Stopp hier“, Stopp-Details, Fahrt beenden, Route durch die Stopps),
+// Test: Fahrt-Modus (Fahrt starten, „Stopp hier“, Stopp-Details, Fahrt beenden, Route durch die Stopps, Stopps in den Fahrt-Details),
 // Verschieben in der Zeitleiste (Früher/Später, auf den Vortag) und Löschen einer Fahrt samt Stopps.
 // Aufruf: node tools/fahrt-test.mjs   (Dev-Server auf :5173; BROWSER=chromium, falls WebKit fehlt)
 import { webkit, chromium } from 'playwright';
@@ -127,6 +127,19 @@ const fahrt = (await p.locator('.typ-drive').first().innerText()).replaceAll('\n
 ok(!fahrt.includes('unterwegs') && /km/.test(fahrt) && fahrt.includes('2 Stopps'), `Fahrt beendet, Route berechnet: „${fahrt}“`);
 ok((await p.locator('button.hier.stopp').count()) === 0, '„Stopp hier“ verschwindet nach dem Ende der Fahrt');
 await foto('5-beendet');
+
+// --- Stopps in den Details der Fahrt ---
+await menue(p.locator('.typ-drive').first(), 'Details');
+await warte(500);
+const liste = (await p.locator('.dialog .stopp').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
+ok(liste.length === 2 && liste[1].includes('11,0 l/100 km'), `Details der Fahrt zeigen die Stopps: ${liste.join(' | ')}`);
+ok((await p.locator('.dialog').getByRole('button', { name: 'Stopp nachtragen' }).count()) === 1, '„Stopp nachtragen“ in den Details der Fahrt');
+await foto('5b-fahrt-details');
+await p.locator('.dialog .stopp').first().click();
+await warte(600);
+ok((await p.locator('.dialog .info', { hasText: 'Stopp auf der Fahrt' }).count()) === 1, 'Stopp antippen öffnet seine Details');
+await p.locator('.dialog').getByRole('button', { name: 'Abbrechen' }).click();
+await warte(500);
 
 // --- Verschieben ---
 const vorher = await stoppTitel();
