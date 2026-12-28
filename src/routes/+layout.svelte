@@ -39,7 +39,7 @@
 	import { daten } from '#lib/db/daten.svelte.ts';
 	import { thema } from '#lib/thema.svelte.ts';
 	import { KARTE_DUNKEL, KARTE_HELL, halo, reiseFarbe } from '#lib/farben.ts';
-	import { offeneRoutenNachtragen, ortsnamenNachtragen, fahrtPunkte } from '#lib/geo/routen.ts';
+	import { offeneRoutenNachtragen, ortsnamenNachtragen, fahrtPunkte, grobeRoutenErneuern } from '#lib/geo/routen.ts';
 	import { laufendeFahrt, stoppHier } from '#lib/unterwegs.ts';
 	import MapPinSimple from 'phosphor-svelte/lib/MapPinSimple';
 	import { fotosHinzufuegen, fotoOrteNachtragen } from '#lib/fotos/import.ts';
@@ -54,7 +54,7 @@
 
 	onMount(() => {
 		// offline Eingetragenes vervollständigen: erst Ortsnamen (für die Titel), dann Straßenrouten
-		const nachtragen = () => ortsnamenNachtragen().then(offeneRoutenNachtragen);
+		const nachtragen = () => ortsnamenNachtragen().then(grobeRoutenErneuern).then(offeneRoutenNachtragen);
 		daten.laden().then(() => {
 			fotoOrteNachtragen();
 			nachtragen();

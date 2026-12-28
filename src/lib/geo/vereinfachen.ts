@@ -36,8 +36,12 @@ function dp(punkte: LngLat[], toleranz: number): LngLat[] {
 	return punkte.filter((_, i) => behalten[i]);
 }
 
-/** Vereinfacht so lange mit wachsender Toleranz, bis höchstens `max` Punkte übrig sind. Koordinaten auf 5 Stellen (~1 m). */
-export function vereinfachen(punkte: LngLat[], max = 300): LngLat[] {
+/**
+ * Vereinfacht so lange mit wachsender Toleranz, bis höchstens `max` Punkte übrig sind. Koordinaten auf 5 Stellen (~1 m).
+ * 2000 Punkte reichen, damit auch lange, kurvige Fahrten (600 km mit Stopps ≈ 1500 Punkte) bei 15 m bleiben;
+ * mit früher 300 wich die Linie dort um Hunderte Meter von der Straße ab.
+ */
+export function vereinfachen(punkte: LngLat[], max = 2000): LngLat[] {
 	let toleranz = 15;
 	let ergebnis = dp(punkte, toleranz);
 	while (ergebnis.length > max) {

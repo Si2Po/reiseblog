@@ -87,6 +87,18 @@ export async function fahrtUeber(id: string, ort: Ort) {
 	return routeNachtragen(id);
 }
 
+/**
+ * Einmal je Gerät: Routen, die noch mit höchstens 300 Punkten gespeichert wurden, neu berechnen lassen
+ * (lange Fahrten waren dadurch zu grob). Kurze Routen mit wenigen Punkten waren schon genau genug.
+ */
+export async function grobeRoutenErneuern() {
+	const merk = 'routen-genau-2000';
+	if (!navigator.onLine || localStorage.getItem(merk)) return;
+	for (const e of daten.eintraege.filter((e) => e.typ === 'drive' && !e.id.startsWith('bsp-') && (e.route?.length ?? 0) >= 150 && e.routeOk !== false))
+		await daten.speichern('eintraege', { ...e, routeOk: false });
+	localStorage.setItem(merk, '1');
+}
+
 /** Alle Fahrten ohne Straßenroute nachrechnen (beim Start und wenn wieder Netz da ist) */
 export async function offeneRoutenNachtragen() {
 	if (!navigator.onLine) return;
