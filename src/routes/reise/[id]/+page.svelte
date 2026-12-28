@@ -728,9 +728,23 @@
 		font-size: 13px;
 		font-weight: 400;
 	}
-	/* Stopps hängen eingerückt unter ihrer Fahrt */
+	/* Stopps hängen eingerückt unter ihrer Fahrt: der Strich der Zeitleiste läuft an der alten Stelle
+	   durch (links außerhalb), ein kurzer Abzweig führt zum Symbol des Stopps */
 	.ein.typ-stop {
-		margin-left: 22px;
+		--einzug: 30px;
+		margin-left: var(--einzug);
+	}
+	.ein.typ-stop::before {
+		left: calc(17px - var(--einzug));
+	}
+	.ein.typ-stop::after {
+		content: '';
+		position: absolute;
+		left: calc(19px - var(--einzug));
+		top: 25px;
+		width: calc(var(--einzug) - 17px);
+		height: 2px;
+		background: color-mix(in srgb, var(--rf) 35%, var(--flaeche));
 	}
 	.ein.typ-stop .sym {
 		transform: scale(0.85);
@@ -835,7 +849,7 @@
 		top: -8px;
 		bottom: -8px;
 		width: 2px;
-		background: color-mix(in srgb, var(--rf) 35%, transparent);
+		background: color-mix(in srgb, var(--rf) 35%, var(--flaeche));
 	}
 	.beim-eintrag {
 		margin-top: -4px;
@@ -877,6 +891,7 @@
 	.ein.markiert {
 		background: color-mix(in srgb, var(--rf) 12%, transparent);
 	}
+	/* Striche deckend mischen (nicht halbdurchsichtig): wo sich zwei Zeilen überlappen, entsteht sonst ein dunklerer Fleck */
 	.ein::before {
 		content: '';
 		position: absolute;
@@ -884,7 +899,7 @@
 		top: -8px;
 		bottom: -10px;
 		width: 2px;
-		background: color-mix(in srgb, var(--rf) 35%, transparent);
+		background: color-mix(in srgb, var(--rf) 35%, var(--flaeche));
 	}
 	.ein-knopf {
 		position: relative;
