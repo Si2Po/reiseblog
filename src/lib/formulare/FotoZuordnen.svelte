@@ -6,7 +6,7 @@
   Hinzufügen (Hinweis „Zuordnen“) und für mehrere ausgewählte Fotos im Album.
 -->
 <script lang="ts">
-	import { TYP_SYMBOL } from '#lib/ui/typSymbol.ts';
+	import { symbolVon } from '#lib/ui/typSymbol.ts';
 	import Moon from 'phosphor-svelte/lib/Moon';
 	import CalendarBlank from 'phosphor-svelte/lib/CalendarBlank';
 	import Check from 'phosphor-svelte/lib/Check';
@@ -28,7 +28,6 @@
 	/** gewählter Eintrag; '' = nur zur Reise */
 	let ziel = $state(fotos.every((f) => f.eintrag && f.eintrag === erstes?.eintrag) ? erstes!.eintrag! : '');
 
-	const SYMBOL = TYP_SYMBOL;
 	interface Zeile {
 		key: string;
 		eintrag: Eintrag;
@@ -107,7 +106,7 @@
 			{#each gruppen as g (g.datum)}
 				<p class="tag" class:passt={g.passt}>{g.kopf}{#if g.passt}<span class="marke">Aufnahmetag</span>{/if}</p>
 				{#each g.zeilen as z (z.key)}
-					{@const Sym = z.nacht ? Moon : SYMBOL[z.eintrag.typ]}
+					{@const Sym = z.nacht ? Moon : symbolVon(z.eintrag)}
 					<button type="button" role="radio" aria-checked={ziel === z.eintrag.id} class="zeile" class:an={ziel === z.eintrag.id} onclick={() => (ziel = z.eintrag.id)}>
 						<span class="sym"><Sym size={18} /></span>
 						<span class="txt"><b>{z.titel}</b><small>{z.unter}</small></span>

@@ -102,6 +102,8 @@ export interface Eintrag extends Basis {
 	fahrzeit?: number;
 	/** false = gerade Linie, Straßenroute noch nicht berechnet */
 	routeOk?: boolean;
+	/** Strecke bis zu jedem Stopp (Stopp-ID → seit dem vorigen Stopp bzw. dem Start) und bis zum Ziel („ziel“), aus der Route */
+	etappen?: Record<string, { km: number; minuten: number }>;
 
 	// Stopp
 	/** ID der Fahrt, zu der der Stopp gehört */

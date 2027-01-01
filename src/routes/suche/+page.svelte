@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import MagnifyingGlass from 'phosphor-svelte/lib/MagnifyingGlass';
 	import X from 'phosphor-svelte/lib/X';
-	import { TYP_SYMBOL } from '#lib/ui/typSymbol.ts';
+	import { symbolVon } from '#lib/ui/typSymbol.ts';
 	import MapTrifold from 'phosphor-svelte/lib/MapTrifold';
 	import Reiter from '#lib/ui/Reiter.svelte';
 	import { daten } from '#lib/db/daten.svelte.ts';
@@ -61,7 +61,6 @@
 		if (!ui.breit) ui.hoehe = 'halb';
 	}
 
-	const SYMBOL = TYP_SYMBOL;
 	const umschalten = (t: Typ) => (typen = typen.includes(t) ? typen.filter((x) => x !== t) : [...typen, t]);
 </script>
 
@@ -95,7 +94,7 @@
 		</div>
 		<ul class="treffer">
 			{#each treffer as e (e.id)}
-				{@const Sym = SYMBOL[e.typ]}
+				{@const Sym = symbolVon(e)}
 				{@const r = daten.reise(e.reise)}
 				<li>
 					<a href="#/reise/{e.reise}" onclick={() => (ui.markiert = e.id)}>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { viaEinfuegen, fahrtPunkte } from './routen.ts';
+import { viaEinfuegen, fahrtPunkte, etappenAus } from './routen.ts';
 import type { Eintrag, Ort } from '#lib/db/typen.ts';
 
 const p = (name: string, lat: number, lng: number) => ({ name, lat, lng });
@@ -39,5 +39,30 @@ describe('fahrtPunkte', () => {
 		const e = fahrt({ von: sipplingen, nach: erding });
 		const ohneOrt = { ...stopp(ravensburg, '10:00:00'), ort: undefined };
 		expect(fahrtPunkte(e, [ohneOrt]).map((x) => x.name)).toEqual(['Sipplingen', 'Erding']);
+	});
+});
+
+describe('etappenAus', () => {
+	const stopp = (id: string, ort: Ort) => ({ id, ort }) as Eintrag;
+	const konstanz = p('Konstanz', 47.66, 9.17);
+	it('zählt Abschnitte bis zum jeweiligen Stopp, Zwischenziele dazwischen mit; Rest bis zum Ziel', () => {
+		// Sipplingen → Ravensburg (Stopp) → Konstanz (Zwischenziel) → Memmingen (Stopp) → Erding
+		const punkte = [sipplingen, ravensburg, konstanz, memmingen, erding];
+		const ab = [
+			{ m: 50_000, s: 3000 },
+			{ m: 20_000, s: 1200 },
+			{ m: 30_000, s: 1800 },
+			{ m: 100_000, s: 4200 }
+		];
+		expect(etappenAus(punkte, [stopp('a', ravensburg), stopp('b', memmingen)], ab, true)).toEqual({
+			a: { km: 50, minuten: 50 },
+			b: { km: 50, minuten: 50 },
+			ziel: { km: 100, minuten: 70 }
+		});
+	});
+	it('offene Fahrt: kein „ziel“; passt die Zahl der Abschnitte nicht, nichts', () => {
+		const punkte = [sipplingen, ravensburg];
+		expect(etappenAus(punkte, [stopp('a', ravensburg)], [{ m: 50_000, s: 3000 }], false)).toEqual({ a: { km: 50, minuten: 50 } });
+		expect(etappenAus(punkte, [stopp('a', ravensburg)], [], false)).toEqual({});
 	});
 });

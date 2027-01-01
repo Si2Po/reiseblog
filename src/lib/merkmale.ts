@@ -27,7 +27,7 @@ import Sun from 'phosphor-svelte/lib/Sun';
 import type { Merkmale, Wert } from '#lib/db/typen.ts';
 
 export type Bezug = 'platz' | 'stay' | 'drive' | 'outing' | 'stop';
-export type Gruppe = 'ausstattung' | 'umgebung' | 'kosten' | 'eindruck' | 'fahrzeug';
+export type Gruppe = 'ausstattung' | 'umgebung' | 'kosten' | 'eindruck' | 'halt' | 'fahrzeug';
 
 export interface Merkmal {
 	key: string;
@@ -47,6 +47,7 @@ export const GRUPPEN: Record<Gruppe, string> = {
 	umgebung: 'Lage und Umgebung',
 	kosten: 'Kosten',
 	eindruck: 'Eindruck',
+	halt: 'Stopp',
 	fahrzeug: 'Fahrzeug'
 };
 
@@ -103,6 +104,24 @@ export const MERKMALE: Merkmal[] = [
 	// --- Eindruck der Übernachtung ---
 	{ key: 'ruhe', name: 'Ruhe', art: 'sterne', gilt: ['stay'], gruppe: 'eindruck', hilfe: 'Wie ruhig war die Nacht?' },
 	{ key: 'sauberkeit', name: 'Sauberkeit', art: 'sterne', gilt: ['stay'], gruppe: 'eindruck' },
+
+	// --- Stopp: wofür angehalten (Schnellauswahl nach „Stopp hier“, Symbol in der Zeitleiste) ---
+	{
+		key: 'anlass',
+		name: 'Anlass',
+		art: 'auswahl',
+		gilt: ['stop'],
+		gruppe: 'halt',
+		optionen: [
+			{ key: 'tanken', name: 'Tanken' },
+			{ key: 'pause', name: 'Pause' },
+			{ key: 'fahrerwechsel', name: 'Fahrerwechsel' },
+			{ key: 'essen', name: 'Essen' },
+			{ key: 'besuch', name: 'Besuch' },
+			{ key: 'einkauf', name: 'Einkaufen' },
+			{ key: 'ansehen', name: 'Ansehen' }
+		]
+	},
 
 	// --- Fahrzeug (beim Stopp: Tachostand, Tanken) ---
 	{ key: 'kmstand', name: 'Kilometerstand', art: 'zahl', einheit: 'km', gilt: ['stop'], gruppe: 'fahrzeug' },

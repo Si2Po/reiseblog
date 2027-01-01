@@ -77,12 +77,28 @@ await foto('2-unterwegs');
 await ctx.setGeolocation(ORTE.ravensburg);
 await p.locator('button.hier.stopp').click();
 await warte(3500);
-ok((await p.locator('.hinweis', { hasText: 'Stopp eingetragen' }).count()) === 1, 'Hinweis „Stopp eingetragen“ mit „Details“');
+ok((await p.locator('.dialog', { hasText: 'Wofür habt ihr angehalten?' }).count()) === 1, 'Nach „Stopp hier“: Schnellauswahl „Wofür?“');
+await foto('2b-wofuer');
+await p.locator('.dialog .anlaesse').getByRole('button', { name: 'Pause' }).click();
+await warte(800);
+const pauseHinweis = (await p.locator('.hinweis').allInnerTexts()).join(' ').replace(/\s+/g, ' ');
+ok((await p.locator('.dialog').count()) === 0 && /Pause in Ravensburg eingetragen.*Foto/.test(pauseHinweis), `„Pause“ schließt mit Hinweis: „${pauseHinweis}“ (dialoge: ${await p.locator('.dialog').count()})`);
 await ctx.setGeolocation(ORTE.memmingen);
 await warte(6000); // Standort darf bis 5 s alt sein (maximumAge) – sonst käme noch Ravensburg
 await p.locator('button.hier.stopp').click();
 await warte(3500);
+await p.locator('.dialog .anlaesse').getByRole('button', { name: 'Tanken' }).click();
+await warte(800);
+ok(
+	(await p.locator('.dialog .info', { hasText: 'Stopp auf der Fahrt' }).count()) === 1 && (await p.locator('.dialog .kosten-zeile').count()) === 1,
+	'„Tanken“ öffnet die Details mit einer Tank-Ausgabe'
+);
+await p.locator('.dialog').getByRole('button', { name: 'Abbrechen' }).click();
+await warte(500);
 await voll();
+const titelNachWahl = await stoppTitel();
+ok(titelNachWahl.join(',') === 'Pause,Tanken', `Titel aus der Schnellauswahl: ${titelNachWahl.join(', ')}`);
+ok((await p.locator('.typ-stop .sym svg').count()) === 2, 'Stopps mit Anlass-Symbol');
 ok((await p.locator('.typ-stop').count()) === 2, `Zwei Stopps in der Zeitleiste: ${(await stoppTitel()).join(', ')}`);
 const offen = await p.locator('.typ-drive .ein-meta').first().innerText();
 ok(offen.includes('unterwegs') && offen.includes('2 Stopps') && /bisher [\d.]+ km/.test(offen), `Offene Fahrt mit Straßenroute bis zum letzten Stopp: „${offen.trim()}“`);
@@ -133,6 +149,7 @@ await menue(p.locator('.typ-drive').first(), 'Details');
 await warte(500);
 const liste = (await p.locator('.dialog .stopp').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
 ok(liste.length === 2 && liste[1].includes('11,0 l/100 km'), `Details der Fahrt zeigen die Stopps: ${liste.join(' | ')}`);
+ok(liste.every((x) => /\+\d+ km/.test(x)), 'Strecke seit dem vorigen Halt an jedem Stopp (+… km)');
 ok((await p.locator('.dialog').getByRole('button', { name: 'Stopp nachtragen' }).count()) === 1, '„Stopp nachtragen“ in den Details der Fahrt');
 await foto('5b-fahrt-details');
 await p.locator('.dialog .stopp').first().click();

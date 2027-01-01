@@ -56,6 +56,8 @@ export interface Route {
 	route: LngLat[];
 	km: number;
 	minuten: number;
+	/** je Abschnitt zwischen zwei aufeinanderfolgenden Punkten: Meter und Sekunden */
+	abschnitte: { m: number; s: number }[];
 }
 
 /** Straßenroute über alle Punkte (Start, Zwischenziele, Ziel) */
@@ -69,6 +71,7 @@ export async function routeBerechnen(punkte: { lat: number; lng: number }[]): Pr
 	return {
 		route: vereinfachen(route.geometry.coordinates as LngLat[]),
 		km: Math.round(route.distance / 1000),
-		minuten: Math.round(route.duration / 60)
+		minuten: Math.round(route.duration / 60),
+		abschnitte: (route.legs ?? []).map((l: { distance: number; duration: number }) => ({ m: l.distance, s: l.duration }))
 	};
 }

@@ -21,9 +21,11 @@ export async function routeNachtragen(id: string): Promise<boolean> {
 	}
 	laeuft.add(id);
 	try {
-		const r = await routeBerechnen(fahrtPunkte(e));
+		const stopps = stoppsVon(id);
+		const punkte = fahrtPunkte(e, stopps);
+		const { abschnitte, ...r } = await routeBerechnen(punkte);
 		const aktuell = daten.eintrag(id);
-		if (aktuell) await daten.speichern('eintraege', { ...aktuell, ...r, routeOk: true });
+		if (aktuell) await daten.speichern('eintraege', { ...aktuell, ...r, etappen: etappenAus(punkte, stopps, abschnitte, !!e.nach), routeOk: true });
 		return true;
 	} catch {
 		const aktuell = daten.eintrag(id);
@@ -33,6 +35,29 @@ export async function routeNachtragen(id: string): Promise<boolean> {
 		laeuft.delete(id);
 		if (nochmal.delete(id)) routeNachtragen(id);
 	}
+}
+
+/**
+ * Strecke bis zu jedem Stopp: Abschnitte der Route aufsummieren, bis ein Punkt ein Stopp ist
+ * (Zwischenziele dazwischen zählen mit). Der Rest bis zum Ziel steht unter „ziel“.
+ */
+export function etappenAus(punkte: Ort[], stopps: Eintrag[], abschnitte: { m: number; s: number }[], mitZiel: boolean) {
+	const etappen: Record<string, { km: number; minuten: number }> = {};
+	if (abschnitte.length !== punkte.length - 1) return etappen;
+	const vergeben = new Set<string>();
+	let m = 0,
+		s = 0;
+	for (let i = 1; i < punkte.length; i++) {
+		m += abschnitte[i - 1].m;
+		s += abschnitte[i - 1].s;
+		const stopp = stopps.find((x) => !vergeben.has(x.id) && x.ort?.lat === punkte[i].lat && x.ort?.lng === punkte[i].lng);
+		if (stopp) vergeben.add(stopp.id);
+		const schluessel = stopp?.id ?? (mitZiel && i === punkte.length - 1 ? 'ziel' : undefined);
+		if (!schluessel) continue;
+		etappen[schluessel] = { km: Math.round(m / 1000), minuten: Math.round(s / 60) };
+		m = s = 0;
+	}
+	return etappen;
 }
 
 /**
@@ -88,13 +113,15 @@ export async function fahrtUeber(id: string, ort: Ort) {
 }
 
 /**
- * Einmal je Gerät: Routen, die noch mit höchstens 300 Punkten gespeichert wurden, neu berechnen lassen
- * (lange Fahrten waren dadurch zu grob). Kurze Routen mit wenigen Punkten waren schon genau genug.
+ * Einmal je Gerät: Routen neu berechnen lassen, die noch mit höchstens 300 Punkten gespeichert wurden
+ * (lange Fahrten waren dadurch zu grob; kurze mit wenigen Punkten waren schon genau genug)
+ * oder denen bei Stopps die Strecken zwischen den Stopps (`etappen`) fehlen.
  */
 export async function grobeRoutenErneuern() {
-	const merk = 'routen-genau-2000';
+	const merk = 'routen-stand-3';
 	if (!navigator.onLine || localStorage.getItem(merk)) return;
-	for (const e of daten.eintraege.filter((e) => e.typ === 'drive' && !e.id.startsWith('bsp-') && (e.route?.length ?? 0) >= 150 && e.routeOk !== false))
+	const alt = (e: Eintrag) => (e.route?.length ?? 0) >= 150 || (!e.etappen && stoppsVon(e.id).length > 0);
+	for (const e of daten.eintraege.filter((e) => e.typ === 'drive' && !e.id.startsWith('bsp-') && e.route?.length && alt(e) && e.routeOk !== false))
 		await daten.speichern('eintraege', { ...e, routeOk: false });
 	localStorage.setItem(merk, '1');
 }

@@ -24,7 +24,9 @@ export type Dialog =
 	| { art: 'notiz'; eintrag: string; datum: string }
 	| { art: 'ziel'; id?: string; vorlage?: Partial<Ziel> }
 	| { art: 'pdf'; reise: string }
-	| { art: 'zuordnen'; fotos: string[] };
+	| { art: 'zuordnen'; fotos: string[] }
+	/** nach „Stopp hier“: Anlass wählen (Tanken, Pause …) */
+	| { art: 'stopp'; id: string };
 
 /** Eintrag im Aktionen-Menü (`…`, Rechtsklick, Wischen) */
 export interface Aktion {

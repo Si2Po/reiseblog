@@ -15,7 +15,7 @@
 	import { slide } from 'svelte/transition';
 	import Tent from 'phosphor-svelte/lib/Tent';
 	import Van from 'phosphor-svelte/lib/Van';
-	import { TYP_SYMBOL } from '#lib/ui/typSymbol.ts';
+	import { symbolVon } from '#lib/ui/typSymbol.ts';
 	import ArrowsDownUp from 'phosphor-svelte/lib/ArrowsDownUp';
 	import FlagCheckered from 'phosphor-svelte/lib/FlagCheckered';
 	import MapPinSimple from 'phosphor-svelte/lib/MapPinSimple';
@@ -149,7 +149,6 @@
 			.map(([w, x]) => preisText(Math.round(x * 100) / 100, w))
 			.join(' + ');
 
-	const SYMBOL = TYP_SYMBOL;
 
 	function getippt(e: Eintrag, schluessel = e.id) {
 		offen = offen === schluessel ? null : schluessel;
@@ -497,7 +496,7 @@
 
 					{#each tag.eintraege as e, i (e.id)}
 						{#if i === ersteNacht}{@render folgeNaechte()}{/if}
-						{@const Sym = SYMBOL[e.typ]}
+						{@const Sym = symbolVon(e)}
 						{@const ef = fotosVonEintrag(e.id)}
 						<div
 							class="ein typ-{e.typ}"

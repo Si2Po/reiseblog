@@ -97,6 +97,6 @@ export function aktuellePlanRoute(r: Reise, ziele: Ziel[]) {
 export async function planRouteBerechnen(r: Reise) {
 	const ziele = geplanteZiele(r.id);
 	if (ziele.length < 2) return;
-	const route = await routeBerechnen(ziele.map((z) => z.ort));
+	const { abschnitte: _, ...route } = await routeBerechnen(ziele.map((z) => z.ort));
 	await daten.speichern('reisen', { ...r, planRoute: { ...route, schluessel: schluessel(ziele) } });
 }

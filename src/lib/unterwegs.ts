@@ -120,17 +120,16 @@ export async function fahrtBeenden(fahrt: Eintrag, nach: Ort): Promise<Eintrag> 
 	return e;
 }
 
-/** „Stopp hier“ mit Rückmeldung: Standort holen, Stopp eintragen, Hinweis mit „Details“ (Fotos, Kilometerstand, Tanken …) */
+/**
+ * „Stopp hier“: Standort holen, Stopp gleich speichern, dann die Schnellauswahl „Wofür?“ zeigen
+ * (Tanken, Pause, Fahrerwechsel …; `StoppArt.svelte`). Schließen ohne Wahl lässt den Stopp so stehen.
+ */
 export async function stoppHier(fahrt: Eintrag, ort?: Ort): Promise<Eintrag> {
 	if (!ort) ui.zeige('Standort wird ermittelt …', undefined, 15000);
 	const hier = ort ?? (await hierJetzt());
 	const s = await stoppEintragen(fahrt, hier);
-	ui.zeige(
-		hier ? `Stopp eingetragen${hier.name ? ` in ${hier.name}` : ''}` : 'Stopp ohne Standort eingetragen – Ort in den Details setzen',
-		() => (ui.dialog = { art: 'eintrag', id: s.id }),
-		8000,
-		'Details'
-	);
+	ui.hinweis = null;
+	ui.dialog = { art: 'stopp', id: s.id };
 	return s;
 }
 
